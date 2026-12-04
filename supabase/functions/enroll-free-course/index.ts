@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
       .select('id,price_inr,price,published').eq('id', courseId).eq('published', true).maybeSingle();
     if (courseError) throw courseError;
     if (!course) return json({ error: 'Published course not found.' }, 404, headers);
-    const amount = Number(course.price_inr ?? course.price ?? 0);
+    const amount = Number(course.price_inr || course.price || 0);
     if (!Number.isFinite(amount) || amount < 0) return json({ error: 'This course has an invalid price.' }, 400, headers);
     if (amount > 0) return json({ error: 'This course requires payment.' }, 409, headers);
 

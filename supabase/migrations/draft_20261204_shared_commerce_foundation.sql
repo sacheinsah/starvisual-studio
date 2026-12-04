@@ -21,6 +21,7 @@ create table if not exists public.orders (
   updated_at timestamptz not null default now(),
   paid_at timestamptz,
   constraint orders_amount_consistency check (
+    discount_amount <= subtotal and
     total_amount = subtotal - discount_amount + tax_amount
   )
 );
@@ -155,16 +156,22 @@ create table if not exists public.service_messages (
 create index if not exists service_messages_project_created_idx
   on public.service_messages(project_id, created_at);
 
+create unique index if not exists course_lessons_course_id_id_uidx
+  on public.course_lessons(course_id, id);
+
 create table if not exists public.course_progress (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   course_id bigint not null references public.courses(id) on delete cascade,
-  lesson_id bigint not null references public.course_lessons(id) on delete cascade,
+  lesson_id bigint not null,
   completed boolean not null default false,
   last_position_seconds integer not null default 0 check (last_position_seconds >= 0),
   completed_at timestamptz,
   updated_at timestamptz not null default now(),
-  constraint course_progress_user_lesson_unique unique(user_id, lesson_id)
+  constraint course_progress_user_lesson_unique unique(user_id, lesson_id),
+  constraint course_progress_lesson_course_fkey
+    foreign key(course_id, lesson_id)
+    references public.course_lessons(course_id, id) on delete cascade
 );
 
 create index if not exists course_progress_user_course_idx

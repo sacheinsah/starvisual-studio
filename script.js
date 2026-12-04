@@ -467,6 +467,8 @@ async function loadStudio(){
 
 const projectForm=document.getElementById('projectForm');
 const serviceQuery=new URLSearchParams(location.search).get('service');
+const servicePackageIdQuery=new URLSearchParams(location.search).get('servicePackageId');
+let selectedFixedService=null;
 if(serviceQuery&&projectForm){
   const serviceSelect=projectForm.querySelector('[name="service_type"]');
   if(serviceSelect){
@@ -474,23 +476,46 @@ if(serviceQuery&&projectForm){
     if(match)serviceSelect.value=match.value;
   }
 }
-
 const projectStatus=document.getElementById('projectStatus');
 function setProjectStatus(m,err=false){if(projectStatus){projectStatus.textContent=m;projectStatus.classList.toggle('error',err)}}
+async function loadSelectedFixedService(){
+  if(!servicePackageIdQuery||!projectForm)return null;
+  if(!db)throw new Error('Supabase is not connected.');
+  const {data,error}=await db.from('service_packages')
+    .select('id,name,description,price_display,price_inr,pricing_mode,published')
+    .eq('id',servicePackageIdQuery).eq('published',true).maybeSingle();
+  if(error)throw error;
+  if(!data||data.pricing_mode!=='fixed'||Number(data.price_inr)<=0)throw new Error('This package is not available for fixed-price checkout. Please choose another service.');
+  selectedFixedService=data;
+  const serviceSelect=projectForm.querySelector('[name="service_type"]');
+  if(serviceSelect){
+    let option=[...serviceSelect.options].find(o=>o.textContent.trim().toLowerCase()===String(data.name).trim().toLowerCase());
+    if(!option){option=document.createElement('option');option.value=data.name;option.textContent=data.name;serviceSelect.appendChild(option);}
+    serviceSelect.value=option.value;
+  }
+  setProjectStatus('Selected fixed package: '+data.name+' · '+('₹'+Number(data.price_inr).toLocaleString('en-IN'))+'. Payment will be requested after you submit your brief.');
+  const submit=projectForm.querySelector('[type="submit"]');if(submit)submit.innerHTML='Submit brief & pay <span>↗</span>';
+  return data;
+}
+const selectedFixedServicePromise=servicePackageIdQuery?loadSelectedFixedService().catch(error=>{setProjectStatus(error.message||'Could not load this fixed-price package.',true);return null;}):Promise.resolve(null);
 projectForm?.addEventListener('submit',async e=>{
   e.preventDefault();
   if(!db){setProjectStatus('Your request could not be submitted. Please try again.',true);console.error('Project request submission unavailable: Supabase configuration is missing or invalid.');return}
+  const submitButton=projectForm.querySelector('[type="submit"]');
+  if(submitButton?.disabled)return;
   setProjectStatus('Checking your account…');
+  const fixedService=await selectedFixedServicePromise;
+  if(servicePackageIdQuery&&!fixedService){setProjectStatus('This fixed-price package could not be loaded. Return to Services and select it again.',true);return;}
   const session=await getCurrentSession();
   if(!session?.user){
-    openAuth('email-signup','project.html');
+    openAuth('email-signup',location.pathname+location.search);
     return;
   }
   const fd=new FormData(projectForm);
   const projectName=String(fd.get('project_name')||'').trim();
-  const packageName=String(fd.get('service_type')||'').trim();
+  const packageName=fixedService?.name||String(fd.get('service_type')||'').trim();
   const budgetRaw=String(fd.get('budget')||'').trim();
-  const amount=budgetRaw?Number(budgetRaw):null;
+  const budgetAmount=budgetRaw?Number(budgetRaw):null;
   const details={
     full_name:String(fd.get('full_name')||'').trim(),
     email:String(fd.get('email')||'').trim(),
@@ -507,10 +532,43 @@ projectForm?.addEventListener('submit',async e=>{
     submitted_at:new Date().toISOString()
   };
   if(!projectName||!packageName||!details.full_name||!details.phone||!details.brief){setProjectStatus('Please complete the required fields marked *.',true);return}
-  const {error}=await db.from('project_requests').insert({user_id:session.user.id,full_name:details.full_name,email:details.email||session.user.email||'',phone:details.phone,project_name:projectName,service_type:packageName,video_duration:details.video_duration,platform:details.platform,editing_style:details.style,requirements:details.brief,deadline:details.deadline||null,budget:budgetRaw,footage_link:details.footage_link,reference_link:details.reference_link,additional_notes:'',status:'NEW',package_name:packageName,amount_inr:Number.isFinite(amount)?amount:null,notes:JSON.stringify(details)});
-  if(error){console.error('Project request submission failed:',error);setProjectStatus('Your request could not be submitted. Please try again.',true);return}
+  if(fixedService&&(!Number.isFinite(Number(fixedService.price_inr))||Number(fixedService.price_inr)<=0)){setProjectStatus('This package has no valid fixed price. Please contact Star Visuals.',true);return}
+  if(submitButton){submitButton.disabled=true;submitButton.textContent='Saving project brief…';}
+  const {data:createdRequest,error}=await db.from('project_requests').insert({
+    user_id:session.user.id,full_name:details.full_name,email:details.email||session.user.email||'',
+    phone:details.phone,project_name:projectName,service_type:packageName,video_duration:details.video_duration,
+    platform:details.platform,editing_style:details.style,requirements:details.brief,deadline:details.deadline||null,
+    budget:budgetRaw,footage_link:details.footage_link,reference_link:details.reference_link,additional_notes:'',
+    status:'NEW',package_name:packageName,amount_inr:fixedService?Math.round(Number(fixedService.price_inr)):(Number.isFinite(budgetAmount)?budgetAmount:null),
+    notes:JSON.stringify(details),request_type:fixedService?'fixed':'custom',service_package_id:fixedService?.id||null
+  }).select('id').single();
+  if(createdRequest?.id&&fixedService){
+    setProjectStatus('Your brief is saved. Preparing secure checkout…');
+    try{
+      if(typeof window.starVisualsStartServiceCheckout!=='function')throw new Error('Secure checkout is loading. You can continue payment from Dashboard.');
+      const result=await window.starVisualsStartServiceCheckout({projectRequestId:createdRequest.id,servicePackageId:fixedService.id},projectStatus);
+      if(result?.verified){
+        projectForm.reset();setProjectStatus('Payment confirmed. Your editing project is now in the Star Visuals queue.');
+        toast('Service payment confirmed.');
+      }else{
+        if(submitButton){submitButton.disabled=true;submitButton.textContent='Request saved · Pay from Dashboard';}
+        setProjectStatus('Your project brief is saved. Complete payment later from Dashboard → Editing Deal / Project.');
+      }
+    }catch(error){
+      console.error('Fixed service checkout could not start:',error);
+      if(submitButton){submitButton.disabled=true;submitButton.textContent='Request saved · Pay from Dashboard';}
+      setProjectStatus('Your brief is saved, but checkout could not start: '+(error.message||'Please open Dashboard to retry.'),true);
+    }
+    return;
+  }
+  if(error){
+    console.error('Project request submission failed:',error);
+    if(submitButton){submitButton.disabled=false;submitButton.innerHTML='Submit project brief <span>↗</span>';}
+    setProjectStatus('Your request could not be submitted. Please try again.',true);return;
+  }
   projectForm.reset();
-  setProjectStatus('Project enquiry submitted. You can track the deal from My Studio.');
+  if(submitButton){submitButton.disabled=false;submitButton.innerHTML='Submit project brief <span>↗</span>';}
+  setProjectStatus('Project enquiry submitted. You can track the quotation from Dashboard.');
   toast('Project enquiry sent to STAR VISUALS.');
 });
 

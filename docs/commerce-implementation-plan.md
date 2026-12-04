@@ -42,7 +42,14 @@ Important integration limitation: the current checkout and order data model is a
 3. `service_packages` currently has `price_display` as text, not a canonical numeric price or pricing mode.
 4. `project_requests` stores the brief and status but has no first-class quotation, payment, assignment, or deliverable records.
 5. `asset_orders` is tied to one asset and has an asset-specific status model; it cannot be the long-term shared order model.
-6. `profiles` contains both `role` and `is_admin`. We must inspect every function and policy before consolidating these, to avoid locking out the existing admin account.
+6. `profiles` contains both `role` and `is_admin`. The live admin row currently has both values aligned, but helper functions do not use a single consistent predicate: `is_admin()` checks `role='admin'`, while `asset_purchase_is_admin()` accepts either `is_admin=true` or `role='admin'`. Do not consolidate until every use is migrated.
+7. The current course detail frontend directly inserts into `enrollments` when a user clicks “Join course”; it does not initiate payment, even when a course has a non-zero `price_inr`. This must be replaced with server-created payment orders for paid courses and a trusted free-enrollment path for genuinely free courses.
+8. The frontend references `public.course_lesson_materials` for admin uploads and lesson downloads, but that table does not currently exist in the live database. The draft foundation now includes it with a foreign key to `course_lessons`.
+9. The `course-files` Storage bucket is private and currently has an admin-only INSERT policy but no SELECT policy. The lesson page calls `createSignedUrl()` from the user client, so enrolled students cannot currently satisfy Storage RLS to obtain their course files. Add an entitlement-aware SELECT policy (or move signing to a server function that verifies enrollment) before enabling paid lessons.
+10. The `course_lessons` table has an authenticated SELECT policy with `USING (true)`, and its only current write policy is admin INSERT. There is no matching admin UPDATE/DELETE policy in the inspected policy set. The UI's enrollment check is not an authorization boundary.
+11. The security advisor reports six publicly executable SECURITY DEFINER functions and seven executable by authenticated users, plus `project_request_admins` with RLS enabled but no policies. Some RPCs have internal auth checks, but their EXECUTE grants should be narrowed deliberately; do not blindly revoke `is_admin()` while anon-facing policies still call it.
+12. The security advisor also reports leaked-password protection disabled. This is an Auth dashboard setting and should be enabled after confirming compatibility with the existing sign-in experience.
+13. Current data is small but not empty: there is one course, three enrollment rows, six asset orders, five project requests, and one profile. Preserve all existing records and test migration/backfill behavior rather than assuming an empty database.
 
 Do not apply policy changes until the current frontend lesson access and admin workflows have been traced and the replacement policies are ready.
 
@@ -113,6 +120,13 @@ Do not apply policy changes until the current frontend lesson access and admin w
 
 ### Learning, saved assets and notifications
 
+**course_lesson_materials** (required by the existing frontend)
+- id uuid primary key
+- lesson_id bigint references course_lessons
+- title text, material_type text, file_path text or external_url text
+- sort_order integer, created_at timestamptz
+- RLS must allow admin management and only enrolled students (or eligible preview access) to read metadata; Storage file access must independently verify entitlement.
+
 **course_progress**
 - id uuid primary key
 - user_id uuid references auth.users
@@ -174,7 +188,7 @@ Do not apply policy changes until the current frontend lesson access and admin w
 - Customers may respond to a quote only for their own request and only while the quote is sent and unexpired; preferably perform acceptance through a validated RPC/Edge Function.
 - Admin reads/writes require the existing trusted admin predicate, after verifying how `is_admin()` and `project_request_admin_check()` are implemented.
 - Public catalogue reads are limited to published products and safe metadata; never expose private file paths or secret provider data.
-- Paid lesson access: published preview lessons may be read according to the chosen preview policy; all other lessons require a valid enrollment or admin access.
+- Paid lesson access: published preview lessons may be read according to the chosen preview policy; all other lessons require a valid enrollment or admin access. The lesson list, lesson metadata, materials metadata, and private Storage objects must all enforce the same entitlement.
 - Remove the self-service enrollment INSERT policy only in the same migration that adds trusted enrollment fulfillment and verifies admin enrollment functionality.
 - Do not rely on hidden UI controls for authorization.
 
@@ -194,7 +208,9 @@ Do not apply policy changes until the current frontend lesson access and admin w
 ## 7. Required tests
 
 - Unauthenticated, customer A, customer B and admin access tests for every new table.
-- Paid lesson denied to non-enrolled customer; preview lesson works; enrolled customer works.
+- Paid lesson denied to non-enrolled customer at both Postgres and Storage layers; preview lesson works; enrolled customer works.
+- Existing course admin upload/list/delete and lesson materials flow works after creating the missing `course_lesson_materials` table.
+- Direct client enrollment INSERT is denied for paid courses; free enrollment uses a trusted validated path.
 - Customer cannot self-create a paid enrollment or mark an order paid.
 - Client price tampering is ignored; server uses database price.
 - Wrong signature, wrong amount, wrong currency and uncaptured payment are rejected.

@@ -20,6 +20,10 @@ on:
     paths:
       - 'supabase/functions/**'
       - 'supabase/config.toml'
+      - 'service-project-workflow.js'
+      - 'service-project-workflow.css'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
       - '.github/workflows/commerce-edge-checks.yml'
 
 permissions:

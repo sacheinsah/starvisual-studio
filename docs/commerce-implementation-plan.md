@@ -287,3 +287,53 @@ The course lesson count is currently zero, so the earlier reported lesson-conten
 - Not completed: staging/restore validation, migration execution, policy migration, payment function implementation, frontend checkout changes, automated authorization tests.
 - The paid Supabase branch was declined by the owner and was not created. No hourly branch cost is active.
 - Continue with preview-branch source and migration drafts only. Any production database change, Edge Function deployment, Auth configuration change, payment configuration change, or production release requires separate explicit approval.
+
+
+## 10. Phase 3 source implementation draft (preview branch only, 2026-12-04)
+
+The following code has been added to \`preview/creative-marketplace-ui\`. It is source code only: no SQL migration has been applied, no Edge Function has been deployed, and no Razorpay webhook URL or payment setting has been changed.
+
+### Course-access policy migration
+
+Added \`supabase/migrations/draft_20261204_course_commerce_security_policies.sql\`.
+
+- Replaces the authenticated \`course_lessons USING (true)\` policy with published/enrolled/admin access and an explicit preview-lesson policy.
+- Removes the customer self-insert policy on \`enrollments\`. Existing enrollment rows are retained. Admin enrollment management remains available, while trusted Edge Functions use the server-side Supabase key for fulfillment.
+- Adds admin update/delete policies for lessons, and admin management plus enrolled/preview read policies for lesson materials.
+- Adds a private Storage SELECT policy for \`course-files\` that checks the exact lesson/material object path and requires enrollment or admin access.
+- Adds owner/admin read policies for orders, order items, payment transactions, service quotes/projects/messages, course progress, favorites, notifications and admin activity logs. Payment state, webhook events and admin logs are not customer-writable.
+- This policy draft depends on the foundation draft being reviewed and applied first. It must not be applied by itself.
+
+The live \`enrollments\` table already has a unique constraint on \`(user_id, course_id)\`, so the new trusted enrollment functions use an idempotent upsert. Existing enrollment rows are deliberately preserved; this rollout does not retroactively determine whether older enrollments were paid.
+
+### Course checkout using the shared commerce tables
+
+Added Edge Function source:
+
+- \`supabase/functions/create-commerce-payment/index.ts\`
+- \`supabase/functions/verify-commerce-payment/index.ts\`
+- \`supabase/functions/enroll-free-course/index.ts\`
+- \`supabase/functions/razorpay-commerce-webhook/index.ts\`
+
+Added \`supabase/config.toml\` entries with gateway JWT verification disabled for these functions because each user-facing handler explicitly calls \`auth.getUser()\`; the webhook independently validates Razorpay's HMAC signature over the raw request body. The service-role/secret key and Razorpay secret remain server-side only.
+
+Current implementation scope and invariants:
+
+- The shared order/transaction schema is used for the first product adapter: **course purchases**. The checkout endpoint rejects other item types until their fulfillment adapters are implemented; existing asset checkout remains untouched, and service checkout/quotes are a later adapter.
+- The server loads the published course and calculates the amount from \`price_inr\` (falling back to legacy \`price\`). It does not trust a browser-supplied amount.
+- Razorpay order creation uses the existing \`asset_payment_settings\` provider/mode configuration and Edge Function secrets. No payment setting or credential was changed.
+- Verification checks the signed checkout payload, fetches the payment from Razorpay, and requires the exact provider order, amount, INR currency and captured status before fulfilling the course enrollment.
+- Enrollment is fulfilled idempotently using the existing unique \`(user_id, course_id)\` constraint. A previously paid order can retry fulfillment if the first database write sequence was interrupted.
+- The webhook validates the raw-body signature, stores a minimized event payload, deduplicates by provider/event ID, and leaves unmatched events retryable instead of permanently marking them as processed.
+- The free-course endpoint verifies the course is published and genuinely zero-priced on the server before creating an enrollment.
+- The course detail frontend no longer inserts directly into \`enrollments\`. Paid courses open Razorpay Checkout; free courses use the trusted free-enrollment endpoint. The browser does not receive any server secret.
+- If checkout reports that payment capture is pending or verification fails after the payment callback, the page warns the customer not to pay again while webhook confirmation is pending.
+
+### Validation status and remaining work
+
+- Confirmed from live metadata that \`enrollments(user_id, course_id)\` has a unique constraint used by fulfillment.
+- Confirmed the current course Storage bucket has an admin-only INSERT policy and no SELECT policy; the new policy is a draft only.
+- Confirmed the current lesson admin workflow uploads files under \`course-files\` and writes material metadata to \`course_lesson_materials\`; the foundation draft must create that missing table before the admin flow can work reliably.
+- Source-level review completed for the added files and the course detail integration. A restored staging environment is still required for SQL execution, RLS role tests, Edge Function type/runtime checks, Razorpay test-mode transactions, webhook retries and end-to-end browser testing.
+- Do not deploy the new functions or apply either SQL draft to production. First validate both migrations and all four functions in a staging restore. The Razorpay webhook endpoint must be configured only after the deployed function is tested.
+- Still outstanding: service-package checkout/quotation acceptance, asset migration to shared orders, course-progress UI, automated tests, least-privilege EXECUTE grant cleanup for existing SECURITY DEFINER RPCs, and the separate Auth leaked-password-protection setting review.

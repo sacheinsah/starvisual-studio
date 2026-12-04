@@ -337,3 +337,26 @@ Current implementation scope and invariants:
 - Source-level review completed for the added files and the course detail integration. A restored staging environment is still required for SQL execution, RLS role tests, Edge Function type/runtime checks, Razorpay test-mode transactions, webhook retries and end-to-end browser testing.
 - Do not deploy the new functions or apply either SQL draft to production. First validate both migrations and all four functions in a staging restore. The Razorpay webhook endpoint must be configured only after the deployed function is tested.
 - Still outstanding: service-package checkout/quotation acceptance, asset migration to shared orders, course-progress UI, automated tests, least-privilege EXECUTE grant cleanup for existing SECURITY DEFINER RPCs, and the separate Auth leaked-password-protection setting review.
+
+## 11. Phase 4 static validation and preview-only fixes (2026-12-04)
+
+A second source review compared the draft migrations and Edge Functions against the live schema metadata and current course frontend. The following issues were found and corrected on the preview branch only:
+
+1. **Legacy course price fallback:** `price_inr` has a live database default of `0`. Using null-coalescing meant a legacy course with `price_inr = 0` and a non-zero legacy `price` could be treated as free. The course detail UI, paid checkout function and free-enrollment function now fall back to `price` when `price_inr` is zero.
+2. **Provider order uniqueness:** the first draft only indexed `(provider, provider_order_id)`. The foundation draft now makes non-null provider order IDs unique per provider, preventing ambiguous transaction lookup during verification and webhook fulfillment.
+3. **Preview file access:** the first Storage policy draft exposed preview lesson metadata but did not allow preview viewers to read the corresponding private course files. The policy draft now includes the same published-course + enabled-preview + published-lesson checks for the exact lesson/material object path, and permits the anon role for preview files. Enrolled-file access remains entitlement-gated.
+
+### Rechecked live schema metadata
+
+- `courses.id` and `course_lessons.id`: bigint.
+- `course_lessons.course_id`: bigint.
+- `enrollments.course_id`: bigint; unique key on `(user_id, course_id)`.
+- `asset_library.id`, `service_packages.id`, `project_requests.id`: UUID.
+- `course_lessons` currently has legacy `file_url`, `path`, and `file_path` columns; the new draft adds `storage_path` without dropping legacy columns.
+- `service_packages.price_display` is text; the new numeric `price_inr` remains nullable and is not auto-populated from ambiguous display strings.
+
+### Validation boundary
+
+These fixes are source-level corrections only. They have not been executed against PostgreSQL, compiled with Deno, or tested with real anon/customer/admin JWTs. There is still no staging restore, and the live production course currently has zero lesson rows, so lesson-file entitlement behavior cannot be exercised against representative content yet.
+
+Before any production release, the required staging suite remains: apply foundation then policy draft to a restored database; run migration rollback/restore checks; test anon, enrolled customer, non-enrolled customer and admin RLS; run Deno type checks; use Razorpay test mode for captured, failed, mismatched and duplicate webhook cases; and run browser checkout/enrollment end-to-end. Do not deploy or apply these drafts to production as part of this validation.

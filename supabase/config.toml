@@ -1,0 +1,13 @@
+# Edge Functions validate user sessions inside the handler with auth.getUser().
+# The webhook validates Razorpay's HMAC signature over the raw request body.
+[functions.create-commerce-payment]
+verify_jwt = false
+
+[functions.verify-commerce-payment]
+verify_jwt = false
+
+[functions.enroll-free-course]
+verify_jwt = false
+
+[functions.razorpay-commerce-webhook]
+verify_jwt = false

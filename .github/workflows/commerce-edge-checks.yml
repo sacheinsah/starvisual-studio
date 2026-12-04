@@ -1,0 +1,40 @@
+name: Commerce Edge Function Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/commerce-edge-checks.yml'
+  push:
+    branches:
+      - preview/creative-marketplace-ui
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/commerce-edge-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    name: Deno type checks and webhook unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check commerce Edge Functions
+        run: |
+          deno check supabase/functions/create-commerce-payment/index.ts
+          deno check supabase/functions/verify-commerce-payment/index.ts
+          deno check supabase/functions/enroll-free-course/index.ts
+          deno check supabase/functions/razorpay-commerce-webhook/index.ts
+      - name: Test Razorpay webhook payload validation
+        run: deno test supabase/functions/razorpay-commerce-webhook/razorpay-webhook-utils_test.ts

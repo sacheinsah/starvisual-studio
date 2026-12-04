@@ -92,7 +92,13 @@
     const { data, error } = await window.db.functions.invoke(name, { body });
     if (error) {
       console.error(name + ' error:', error);
-      throw new Error(data?.error || error.message || 'The request could not be completed.');
+      let payload = data;
+      try {
+        if (error.context && typeof error.context.json === 'function') payload = await error.context.json();
+      } catch (_) {}
+      const requestError = new Error(payload?.error || data?.error || error.message || 'The request could not be completed.');
+      requestError.pendingCapture = payload?.pendingCapture === true;
+      throw requestError;
     }
     if (data?.error) throw new Error(data.error);
     return data || {};
@@ -163,9 +169,11 @@
           await loadLessons();
         } catch (error) {
           console.error('Course payment verification failed:', error);
-          setStatus(error.message || 'Payment verification is pending. Please refresh shortly or contact support.', true);
-          enrollBtn.disabled = false;
-          enrollBtn.textContent = 'Verify payment / Retry';
+          setStatus(error.pendingCapture
+            ? 'Payment is awaiting capture confirmation. Do not pay again. Refresh this page shortly; your enrollment will unlock after confirmation.'
+            : 'Payment confirmation could not be completed. Do not retry payment yet. Refresh this page shortly or contact Star Visuals.', true);
+          enrollBtn.disabled = true;
+          enrollBtn.textContent = 'Payment confirmation pending…';
         }
       }
     });

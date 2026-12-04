@@ -379,3 +379,45 @@ The following changes were committed to the preview branch only:
 - No Supabase SQL was executed, no staging database was created, no Edge Function was deployed, and no Razorpay credentials, webhook subscriptions or payment settings were changed.
 - The five-minute processing lease reduces concurrent duplicate work and permits recovery from abandoned processing records. Database updates across payment transaction, order and enrollment are still separate requests rather than one PostgreSQL transaction; retry safety therefore continues to depend on idempotent enrollment and repeatable status updates.
 - A restored staging database and Razorpay test-mode credentials remain necessary before end-to-end payment and RLS verification.
+
+
+## 13. Phase 6 service checkout and custom quotation workflow (2026-12-04)
+
+### Fixed-price editing packages
+
+- The existing service package editor now supports two explicit pricing modes: `custom` (request a quote) and `fixed` (online checkout).
+- Fixed packages require a positive canonical `price_inr`; the existing human-readable `price_display` remains for presentation. Existing packages default to `custom` and are not silently converted from ambiguous text prices.
+- The public Services page routes fixed packages to the existing project brief form with the package ID. The server reloads the published package and derives the payment amount from the database; browser-submitted prices are never trusted.
+- The customer submits the project brief first. A fixed-price package then opens Razorpay Checkout. If checkout is dismissed, the saved request remains available for payment recovery from Dashboard.
+
+### Custom quotations
+
+- Admins can create versioned quotations from each existing project request: amount, scope of work, included revision rounds, estimated delivery days, and expiry.
+- The newest sent quote is shown in the customer's Dashboard. The customer can accept and pay from there.
+- The payment endpoint checks request ownership, latest quote version, sent status and expiry before creating a Razorpay order. The quote is marked accepted only after payment verification or a verified webhook.
+- Admin quote revisions are blocked while a service checkout for that request is pending, avoiding superseding a quote while its checkout remains open.
+
+### Shared order and fulfillment
+
+- Added a follow-on draft migration linking service order items to either a fixed service package or a specific quote, plus the originating project request. Existing asset/course item constraints are retained and expanded.
+- Added `create-service-payment` and `verify-service-payment` Edge Functions. The server validates the signed-in user, loads the price/quote from Supabase, creates Razorpay orders server-side, verifies checkout signatures, fetches the Razorpay payment, and requires exact amount, INR currency and captured status.
+- Extended the shared Razorpay webhook fulfillment to support service orders as well as course orders. Captured service payments update the request, accept the quote where relevant, and idempotently upsert a queued `service_projects` record.
+- Added customer dashboard quote acceptance/payment recovery UI and admin quote composition controls. Existing request status and admin-note controls are preserved.
+- Added compatibility fallbacks so existing custom service enquiries and service package administration continue to work against the pre-migration schema; fixed-price checkout and quotation features require the draft migrations.
+
+### Schema and release order
+
+1. Restore production to a staging database.
+2. Apply `draft_20261204_shared_commerce_foundation.sql`.
+3. Apply `draft_20261204_course_commerce_security_policies.sql`.
+4. Apply `draft_20261204_service_commerce_checkout.sql`.
+5. Run the updated read-only preflight, Deno checks, RLS matrix and Razorpay test-mode flows.
+6. Only after sign-off and explicit owner approval may the migrations/functions be considered for production release.
+
+### Validation boundary and remaining risks
+
+- All source and SQL changes in this phase are preview-branch drafts. No migration has been applied to Supabase, no Edge Function has been deployed, and no Razorpay key, webhook subscription or payment setting has been changed.
+- The new Edge Functions have not yet passed a confirmed Deno check; GitHub Actions results must be reviewed before treating them as validated.
+- Order, payment transaction, quote, request and service-project writes span multiple database requests, not a single PostgreSQL transaction. Fulfillment is designed to be retryable/idempotent, but must be exercised under concurrent webhook and verification delivery in staging.
+- A payment captured for a quote that is later superseded by an administrator is a financial edge case. The admin UI blocks revisions while an associated order is pending, but real checkout/webhook race scenarios still require staging tests and an operational refund process.
+- Service messages, file delivery, revisions/review workflow, refunds, invoice/tax handling, and migration of legacy asset orders into shared commerce remain future phases.

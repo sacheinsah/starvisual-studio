@@ -9,6 +9,8 @@ on:
       - 'supabase/config.toml'
       - 'script.js'
       - 'service-commerce-ui.js'
+      - 'service-project-workflow.js'
+      - 'service-project-workflow.css'
       - 'course-detail.js'
       - '*.html'
       - '.github/workflows/commerce-edge-checks.yml'
@@ -48,4 +50,5 @@ jobs:
         run: |
           node --check script.js
           node --check service-commerce-ui.js
+          node --check service-project-workflow.js
           node --check course-detail.js

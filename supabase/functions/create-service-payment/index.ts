@@ -96,7 +96,32 @@ Deno.serve(async(req)=>{
         .select('id,order_number,status,total_amount').eq('id',existingItems[0].order_id).maybeSingle();
       if(existingOrderError)throw existingOrderError;
       order=existingOrder;
-      if(order?.status==='paid')return json({alreadyPaid:true,orderId:order.id,amount:Math.round(amount*100),currency:'INR'},200,headers);
+      if(order?.status==='paid'){
+        const {data:paidItem,error:paidItemError}=await db.from('order_items')
+          .select('project_request_id,service_quote_id').eq('order_id',order.id).maybeSingle();
+        if(paidItemError)throw paidItemError;
+        if(paidItem?.project_request_id){
+          const now=new Date().toISOString();
+          const {data:paidRequest,error:paidRequestError}=await db.from('project_requests')
+            .select('id,user_id,deadline').eq('id',paidItem.project_request_id).maybeSingle();
+          if(paidRequestError)throw paidRequestError;
+          if(!paidRequest||paidRequest.user_id!==user.id)throw new Error('Paid service request owner mismatch.');
+          if(paidItem.service_quote_id){
+            const {error:paidQuoteError}=await db.from('service_quotes').update({status:'accepted',responded_at:now,updated_at:now})
+              .eq('id',paidItem.service_quote_id).eq('project_request_id',paidRequest.id);
+            if(paidQuoteError)throw paidQuoteError;
+          }
+          const {error:paidRequestUpdateError}=await db.from('project_requests').update({status:'APPROVED',updated_at:now})
+            .eq('id',paidRequest.id).eq('user_id',user.id);
+          if(paidRequestUpdateError)throw paidRequestUpdateError;
+          const {error:paidProjectError}=await db.from('service_projects').upsert({
+            project_request_id:paidRequest.id,order_id:order.id,user_id:user.id,status:'queued',
+            deadline:paidRequest.deadline?new Date(paidRequest.deadline+'T23:59:59').toISOString():null,updated_at:now,
+          },{onConflict:'project_request_id'});
+          if(paidProjectError)throw paidProjectError;
+        }
+        return json({alreadyPaid:true,orderId:order.id,amount:Math.round(amount*100),currency:'INR'},200,headers);
+      }
     }
     if(!order){
       const orderId=crypto.randomUUID();

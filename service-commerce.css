@@ -1,0 +1,24 @@
+/* STAR VISUALS — service checkout and quotation UI */
+.service-commerce-panel{display:grid;gap:12px;margin:18px 0}
+.service-commerce-item,.service-commerce-empty,.sv-quote-panel{border:1px solid rgba(148,163,184,.2);border-radius:16px;background:rgba(255,255,255,.025);padding:16px}
+.service-commerce-item{display:grid;gap:10px}
+.service-commerce-item>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.service-commerce-item strong{font-size:15px}
+.service-commerce-item span,.sv-quote-current span{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:#a5b4fc}
+.service-commerce-item p,.service-commerce-item small,.service-commerce-empty{color:rgba(226,232,240,.72);font-size:13px;line-height:1.6}
+.service-commerce-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.service-commerce-meta b{font-size:19px;color:#fff}
+.service-commerce-item .btn{justify-self:start}
+.service-commerce-item [data-service-feedback]{margin:0}
+.sv-quote-panel{margin-top:16px;display:grid;gap:14px}
+.sv-quote-current{display:grid;gap:7px}
+.sv-quote-current strong{font-size:20px}
+.sv-quote-current p{margin:0;color:rgba(226,232,240,.78);font-size:13px;line-height:1.6;white-space:pre-wrap}
+.sv-quote-form{display:grid;gap:12px;padding-top:14px;border-top:1px solid rgba(148,163,184,.16)}
+.sv-quote-form label{display:grid;gap:6px;font-size:12px;color:rgba(226,232,240,.78)}
+.sv-quote-form input,.sv-quote-form textarea{width:100%;min-width:0;border:1px solid rgba(148,163,184,.25);border-radius:10px;background:#090b12;color:#fff;padding:11px 12px;font:inherit}
+.sv-quote-form textarea{resize:vertical}
+.sv-quote-form .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sv-quote-form .auth-note{margin:0;font-size:12px}
+@media(min-width:760px){.sv-quote-form .form-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:520px){.service-commerce-item,.sv-quote-panel{padding:13px}.service-commerce-meta{align-items:flex-start;flex-direction:column}.sv-quote-form .form-grid{grid-template-columns:1fr 1fr}}

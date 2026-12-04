@@ -131,3 +131,39 @@ where n.nspname = 'public'
                     'asset_order_cancel','asset_order_mark_paid','asset_order_reject')
 group by n.nspname, p.proname, p.oid
 order by p.proname;
+
+
+-- Phase 6 service commerce checks (requires all three draft migrations).
+select
+  to_regclass('public.service_quotes') as service_quotes_table,
+  to_regclass('public.service_projects') as service_projects_table,
+  to_regclass('public.orders') as orders_table,
+  to_regclass('public.order_items') as order_items_table;
+
+select table_name, column_name, data_type, is_nullable
+from information_schema.columns
+where table_schema = 'public'
+  and (
+    (table_name = 'service_packages' and column_name in ('price_inr','pricing_mode','included_revisions','estimated_delivery_days'))
+    or (table_name = 'project_requests' and column_name in ('request_type','service_package_id'))
+    or (table_name = 'order_items' and column_name in ('service_quote_id','project_request_id'))
+  )
+order by table_name, ordinal_position;
+
+select indexname, indexdef
+from pg_indexes
+where schemaname = 'public'
+  and tablename in ('order_items','service_projects')
+  and indexname in (
+    'order_items_service_quote_uidx',
+    'order_items_service_request_package_uidx',
+    'order_items_project_request_idx',
+    'service_projects_order_uidx'
+  )
+order by tablename, indexname;
+
+select schemaname, tablename, policyname, roles, cmd
+from pg_policies
+where schemaname = 'public'
+  and tablename in ('service_quotes','service_projects','service_messages','orders','order_items','payment_transactions')
+order by tablename, policyname;

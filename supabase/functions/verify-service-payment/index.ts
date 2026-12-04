@@ -13,6 +13,9 @@ async function fulfillService(db:ReturnType<typeof adminClient>,orderId:string,u
   if(itemError)throw itemError;
   if(!items||items.length!==1||items[0].item_type!=='service'||!items[0].project_request_id)throw new Error('This order does not contain a supported service item.');
   const item=items[0];const now=new Date().toISOString();
+  let revisionLimit=1;
+  if(item.service_quote_id){const {data:quote,error:quoteReadError}=await db.from('service_quotes').select('revision_limit').eq('id',item.service_quote_id).maybeSingle();if(quoteReadError)throw quoteReadError;revisionLimit=Math.max(0,Number(quote?.revision_limit??1));}
+  else if(item.service_package_id){const {data:pkg,error:packageError}=await db.from('service_packages').select('included_revisions').eq('id',item.service_package_id).maybeSingle();if(packageError)throw packageError;revisionLimit=Math.max(0,Number(pkg?.included_revisions??1));}
   const {data:request,error:requestError}=await db.from('project_requests').select('id,user_id,deadline').eq('id',item.project_request_id).maybeSingle();
   if(requestError)throw requestError;if(!request||request.user_id!==userId)throw new Error('The project request owner does not match the order.');
   if(item.service_quote_id){
@@ -23,7 +26,7 @@ async function fulfillService(db:ReturnType<typeof adminClient>,orderId:string,u
   const {error:updateRequestError}=await db.from('project_requests').update({status:'APPROVED',updated_at:now}).eq('id',request.id).eq('user_id',userId);
   if(updateRequestError)throw updateRequestError;
   const {error:projectError}=await db.from('service_projects').upsert({
-    project_request_id:request.id,order_id:orderId,user_id:userId,status:'queued',
+    project_request_id:request.id,order_id:orderId,user_id:userId,status:'queued',revision_limit:revisionLimit,
     deadline:request.deadline?new Date(request.deadline+'T23:59:59').toISOString():null,updated_at:now,
   },{onConflict:'project_request_id'});
   if(projectError)throw projectError;

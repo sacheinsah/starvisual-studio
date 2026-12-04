@@ -186,7 +186,7 @@
       const message = response?.error?.description || 'Payment was not completed. You can try again.';
       setStatus(message, true);
       enrollBtn.disabled = false;
-      enrollBtn.textContent = 'Pay ₹' + coursePrice().toLocaleString('en-IN') + ' →';
+      enrollBtn.textContent = courseActionLabel();
     });
     checkout.open();
   }
@@ -221,9 +221,7 @@
       console.error('Course enrollment failed:', error);
       setStatus(error.message || 'Could not start course enrollment.', true);
       enrollBtn.disabled = false;
-      enrollBtn.textContent = coursePrice() > 0
-        ? courseActionLabel()
-        : courseActionLabel();
+      enrollBtn.textContent = courseActionLabel();
     }
   }
 

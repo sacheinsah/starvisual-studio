@@ -40,10 +40,10 @@ Deno.serve(async (req) => {
     if (!serviceKey) throw new Error('Supabase server secret is not configured.');
     const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: course, error: courseError } = await db.from('courses')
-      .select('id,price_inr,published').eq('id', courseId).eq('published', true).maybeSingle();
+      .select('id,price_inr,price,published').eq('id', courseId).eq('published', true).maybeSingle();
     if (courseError) throw courseError;
     if (!course) return json({ error: 'Published course not found.' }, 404, headers);
-    const amount = Number(course.price_inr || 0);
+    const amount = Number(course.price_inr ?? course.price ?? 0);
     if (!Number.isFinite(amount) || amount > 0) return json({ error: 'This course requires payment.' }, 409, headers);
 
     const { error: enrollmentError } = await db.from('enrollments').upsert({

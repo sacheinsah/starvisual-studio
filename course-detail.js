@@ -14,7 +14,7 @@
   const escape = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 
   function coursePrice() {
-    return Number(course?.price_inr ?? course?.price ?? 0);
+    return Number(course?.price_inr || course?.price || 0);
   }
 
   function courseActionLabel() {

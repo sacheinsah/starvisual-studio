@@ -139,3 +139,18 @@ Prerequisite: all three draft migrations have been applied to the restored stagi
 - Existing service package edit/create/delete, courses checkout, course enrollment, asset checkout and asset downloads remain unaffected.
 - Verify desktop and mobile layouts, including Dashboard payment recovery and Admin quote forms.
 - Do not use live Razorpay keys or production Supabase. Do not merge or deploy without explicit owner approval.
+
+
+## Phase 7 — Project collaboration and delivery
+- Customer A sees only their own paid projects, messages, revision requests and customer-visible files.
+- Customer B cannot query Customer A's project, message, revision, metadata or Storage object.
+- Anonymous visitors cannot read project rows, messages, revision requests or delivery files.
+- Admin can view all paid projects, send replies, change project status and upload deliveries.
+- Customer can request revisions only while project status is review/revision and included revision limit remains.
+- Admin can accept, decline or complete revisions and add a response.
+- Unsupported extensions and files over 500 MB are blocked in the UI; Storage bucket limit and RLS remain server-side controls.
+- Customer cannot upload into another project's folder or upload a delivery.
+- Customer can create a signed URL only for a file metadata row visible to them; test expiry and sign-out.
+- Project status and messages persist after refresh.
+- Existing asset, course, fixed service checkout and quote acceptance regressions pass.
+- Phase 7 SQL is draft only; apply after all commerce migrations on a restored staging database.

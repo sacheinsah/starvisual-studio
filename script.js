@@ -1,7 +1,7 @@
 const adminStatus=document.getElementById('adminStatus');
 const adminRequests=document.getElementById('adminRequests');
 function setAdminStatus(message,error=false){if(adminStatus){adminStatus.textContent=message;adminStatus.classList.toggle('error',error)}}
-function adminRequestCard(request,profile){const contact=request.email||profile?.email||'No email provided';const phone=request.phone||'No phone provided';const service=request.service_type||request.package_name||'Editing request';const brief=request.requirements||'No brief provided';return `<article class="admin-request"><div class="admin-request-head"><div><span class="admin-index">${escapeHtml(request.project_name)}</span><h3>${escapeHtml(service)}</h3></div><select class="admin-status-select" data-request-id="${request.id}" aria-label="Update request status"><option value="NEW" ${request.status==='NEW'?'selected':''}>New</option><option value="REVIEWING" ${request.status==='REVIEWING'?'selected':''}>Reviewing</option><option value="QUOTED" ${request.status==='QUOTED'?'selected':''}>Quoted</option><option value="APPROVED" ${request.status==='APPROVED'?'selected':''}>Approved</option><option value="IN PROGRESS" ${request.status==='IN PROGRESS'?'selected':''}>In progress</option><option value="REVISION" ${request.status==='REVISION'?'selected':''}>Revision</option><option value="COMPLETED" ${request.status==='COMPLETED'?'selected':''}>Completed</option><option value="CANCELLED" ${request.status==='CANCELLED'?'selected':''}>Cancelled</option></select></div><div class="admin-request-grid"><div><span>CLIENT</span><strong>${escapeHtml(request.full_name||profile?.full_name||'Unknown')}</strong><small>${escapeHtml(contact)}<br>${escapeHtml(phone)}</small></div><div><span>SERVICE / PLATFORM</span><strong>${escapeHtml(service)}</strong><small>${escapeHtml(request.platform||'Platform not specified')} · ${escapeHtml(request.video_duration||'Duration not specified')}</small></div><div><span>BUDGET / DEADLINE</span><strong>${escapeHtml(request.budget||'Not specified')}</strong><small>${escapeHtml(request.deadline||'No deadline')} · ${request.created_at?new Date(request.created_at).toLocaleDateString('en-IN'):''}</small></div></div><div class="admin-brief"><span>PROJECT BRIEF</span><p>${escapeHtml(brief)}</p>${request.footage_link?`<a href="${escapeHtml(request.footage_link)}" target="_blank" rel="noopener">Open footage link ↗</a>`:''}${request.reference_link?`<a href="${escapeHtml(request.reference_link)}" target="_blank" rel="noopener">Open reference link ↗</a>`:''}</div><label class="admin-brief"><span>ADMIN MESSAGE</span><textarea data-admin-notes="${request.id}" rows="3" placeholder="Message visible in My Studio">${escapeHtml(request.admin_notes||'')}</textarea></label></article>`}async function loadAdminRequests(){if(!adminRequests||!db)return;setAdminStatus('Checking administrator access…');adminRequests.innerHTML='<div class="admin-empty">Loading requests…</div>';const session=await getCurrentSession();if(!session?.user){location.href='login.html?returnTo=admin.html';return}const {data:isAdmin,error:adminError}=await db.rpc('project_request_admin_check');if(adminError||!isAdmin){location.href='dashboard.html';return}const {data:requests,error}=await db.from('project_requests').select('id,user_id,full_name,email,phone,project_name,service_type,video_duration,platform,editing_style,requirements,deadline,budget,footage_link,reference_link,additional_notes,status,admin_notes,created_at,updated_at,package_name,amount_inr,notes').order('created_at',{ascending:false}).limit(100);if(error){console.error('Project request load failed:',error);setAdminStatus(friendlyError(error),true);adminRequests.innerHTML='<div class="admin-empty">Requests could not be loaded.</div>';return}const ids=[...new Set((requests||[]).map(request=>request.user_id))];const {data:profiles}=ids.length?await db.from('profiles').select('id,full_name,email').in('id',ids):{data:[]};const profileMap=new Map((profiles||[]).map(profile=>[profile.id,profile]));adminRequests.innerHTML=requests?.length?requests.map(request=>adminRequestCard(request,profileMap.get(request.user_id))).join(''):'<div class="admin-empty">No editing requests yet.</div>';setAdminStatus(`${requests?.length||0} request${requests?.length===1?'':'s'} found.`)}
+function adminRequestCard(request,profile){const contact=request.email||profile?.email||'No email provided';const phone=request.phone||'No phone provided';const service=request.service_type||request.package_name||'Editing request';const brief=request.requirements||'No brief provided';return `<article class="admin-request" data-project-request-id="${escapeHtml(request.id)}"><div class="admin-request-head"><div><span class="admin-index">${escapeHtml(request.project_name)}</span><h3>${escapeHtml(service)}</h3></div><select class="admin-status-select" data-request-id="${request.id}" aria-label="Update request status"><option value="NEW" ${request.status==='NEW'?'selected':''}>New</option><option value="REVIEWING" ${request.status==='REVIEWING'?'selected':''}>Reviewing</option><option value="QUOTED" ${request.status==='QUOTED'?'selected':''}>Quoted</option><option value="APPROVED" ${request.status==='APPROVED'?'selected':''}>Approved</option><option value="IN PROGRESS" ${request.status==='IN PROGRESS'?'selected':''}>In progress</option><option value="REVISION" ${request.status==='REVISION'?'selected':''}>Revision</option><option value="COMPLETED" ${request.status==='COMPLETED'?'selected':''}>Completed</option><option value="CANCELLED" ${request.status==='CANCELLED'?'selected':''}>Cancelled</option></select></div><div class="admin-request-grid"><div><span>CLIENT</span><strong>${escapeHtml(request.full_name||profile?.full_name||'Unknown')}</strong><small>${escapeHtml(contact)}<br>${escapeHtml(phone)}</small></div><div><span>SERVICE / PLATFORM</span><strong>${escapeHtml(service)}</strong><small>${escapeHtml(request.platform||'Platform not specified')} · ${escapeHtml(request.video_duration||'Duration not specified')}</small></div><div><span>BUDGET / DEADLINE</span><strong>${escapeHtml(request.budget||'Not specified')}</strong><small>${escapeHtml(request.deadline||'No deadline')} · ${request.created_at?new Date(request.created_at).toLocaleDateString('en-IN'):''}</small></div></div><div class="admin-brief"><span>PROJECT BRIEF</span><p>${escapeHtml(brief)}</p>${request.footage_link?`<a href="${escapeHtml(request.footage_link)}" target="_blank" rel="noopener">Open footage link ↗</a>`:''}${request.reference_link?`<a href="${escapeHtml(request.reference_link)}" target="_blank" rel="noopener">Open reference link ↗</a>`:''}</div><label class="admin-brief"><span>ADMIN MESSAGE</span><textarea data-admin-notes="${request.id}" rows="3" placeholder="Message visible in My Studio">${escapeHtml(request.admin_notes||'')}</textarea></label></article>`}async function loadAdminRequests(){if(!adminRequests||!db)return;setAdminStatus('Checking administrator access…');adminRequests.innerHTML='<div class="admin-empty">Loading requests…</div>';const session=await getCurrentSession();if(!session?.user){location.href='login.html?returnTo=admin.html';return}const {data:isAdmin,error:adminError}=await db.rpc('project_request_admin_check');if(adminError||!isAdmin){location.href='dashboard.html';return}const {data:requests,error}=await db.from('project_requests').select('id,user_id,full_name,email,phone,project_name,service_type,video_duration,platform,editing_style,requirements,deadline,budget,footage_link,reference_link,additional_notes,status,admin_notes,created_at,updated_at,package_name,amount_inr,notes').order('created_at',{ascending:false}).limit(100);if(error){console.error('Project request load failed:',error);setAdminStatus(friendlyError(error),true);adminRequests.innerHTML='<div class="admin-empty">Requests could not be loaded.</div>';return}const ids=[...new Set((requests||[]).map(request=>request.user_id))];const {data:profiles}=ids.length?await db.from('profiles').select('id,full_name,email').in('id',ids):{data:[]};const profileMap=new Map((profiles||[]).map(profile=>[profile.id,profile]));adminRequests.innerHTML=requests?.length?requests.map(request=>adminRequestCard(request,profileMap.get(request.user_id))).join(''):'<div class="admin-empty">No editing requests yet.</div>';setAdminStatus(`${requests?.length||0} request${requests?.length===1?'':'s'} found.`)}
 document.getElementById('adminRefresh')?.addEventListener('click',loadAdminRequests);
 adminRequests?.addEventListener('change',async event=>{const select=event.target.closest('.admin-status-select');if(!select||!db)return;select.disabled=true;const {error}=await db.from('project_requests').update({status:select.value,updated_at:new Date().toISOString()}).eq('id',select.dataset.requestId);select.disabled=false;if(error){console.error('Project request status update failed:',error);setAdminStatus(friendlyError(error),true);return}setAdminStatus('Request status updated.')});adminRequests?.addEventListener('change',async event=>{const notes=event.target.closest('[data-admin-notes]');if(!notes||!db)return;const {error}=await db.from('project_requests').update({admin_notes:notes.value,updated_at:new Date().toISOString()}).eq('id',notes.dataset.adminNotes);if(error){console.error('Admin note update failed:',error);setAdminStatus(friendlyError(error),true);return}setAdminStatus('Admin message saved.')});
 /* STAR VISUALS — shared UI, email/password + Google authentication and Supabase data */
@@ -467,6 +467,8 @@ async function loadStudio(){
 
 const projectForm=document.getElementById('projectForm');
 const serviceQuery=new URLSearchParams(location.search).get('service');
+const servicePackageIdQuery=new URLSearchParams(location.search).get('servicePackageId');
+let selectedFixedService=null;
 if(serviceQuery&&projectForm){
   const serviceSelect=projectForm.querySelector('[name="service_type"]');
   if(serviceSelect){
@@ -474,23 +476,46 @@ if(serviceQuery&&projectForm){
     if(match)serviceSelect.value=match.value;
   }
 }
-
 const projectStatus=document.getElementById('projectStatus');
 function setProjectStatus(m,err=false){if(projectStatus){projectStatus.textContent=m;projectStatus.classList.toggle('error',err)}}
+async function loadSelectedFixedService(){
+  if(!servicePackageIdQuery||!projectForm)return null;
+  if(!db)throw new Error('Supabase is not connected.');
+  const {data,error}=await db.from('service_packages')
+    .select('id,name,description,price_display,price_inr,pricing_mode,published')
+    .eq('id',servicePackageIdQuery).eq('published',true).maybeSingle();
+  if(error)throw error;
+  if(!data||data.pricing_mode!=='fixed'||Number(data.price_inr)<=0)throw new Error('This package is not available for fixed-price checkout. Please choose another service.');
+  selectedFixedService=data;
+  const serviceSelect=projectForm.querySelector('[name="service_type"]');
+  if(serviceSelect){
+    let option=[...serviceSelect.options].find(o=>o.textContent.trim().toLowerCase()===String(data.name).trim().toLowerCase());
+    if(!option){option=document.createElement('option');option.value=data.name;option.textContent=data.name;serviceSelect.appendChild(option);}
+    serviceSelect.value=option.value;
+  }
+  setProjectStatus('Selected fixed package: '+data.name+' · '+('₹'+Number(data.price_inr).toLocaleString('en-IN'))+'. Payment will be requested after you submit your brief.');
+  const submit=projectForm.querySelector('[type="submit"]');if(submit)submit.innerHTML='Submit brief & pay <span>↗</span>';
+  return data;
+}
+const selectedFixedServicePromise=servicePackageIdQuery?loadSelectedFixedService().catch(error=>{setProjectStatus(error.message||'Could not load this fixed-price package.',true);return null;}):Promise.resolve(null);
 projectForm?.addEventListener('submit',async e=>{
   e.preventDefault();
   if(!db){setProjectStatus('Your request could not be submitted. Please try again.',true);console.error('Project request submission unavailable: Supabase configuration is missing or invalid.');return}
+  const submitButton=projectForm.querySelector('[type="submit"]');
+  if(submitButton?.disabled)return;
   setProjectStatus('Checking your account…');
+  const fixedService=await selectedFixedServicePromise;
+  if(servicePackageIdQuery&&!fixedService){setProjectStatus('This fixed-price package could not be loaded. Return to Services and select it again.',true);return;}
   const session=await getCurrentSession();
   if(!session?.user){
-    openAuth('email-signup','project.html');
+    openAuth('email-signup',location.pathname+location.search);
     return;
   }
   const fd=new FormData(projectForm);
   const projectName=String(fd.get('project_name')||'').trim();
-  const packageName=String(fd.get('service_type')||'').trim();
+  const packageName=fixedService?.name||String(fd.get('service_type')||'').trim();
   const budgetRaw=String(fd.get('budget')||'').trim();
-  const amount=budgetRaw?Number(budgetRaw):null;
+  const budgetAmount=budgetRaw?Number(budgetRaw):null;
   const details={
     full_name:String(fd.get('full_name')||'').trim(),
     email:String(fd.get('email')||'').trim(),
@@ -507,10 +532,45 @@ projectForm?.addEventListener('submit',async e=>{
     submitted_at:new Date().toISOString()
   };
   if(!projectName||!packageName||!details.full_name||!details.phone||!details.brief){setProjectStatus('Please complete the required fields marked *.',true);return}
-  const {error}=await db.from('project_requests').insert({user_id:session.user.id,full_name:details.full_name,email:details.email||session.user.email||'',phone:details.phone,project_name:projectName,service_type:packageName,video_duration:details.video_duration,platform:details.platform,editing_style:details.style,requirements:details.brief,deadline:details.deadline||null,budget:budgetRaw,footage_link:details.footage_link,reference_link:details.reference_link,additional_notes:'',status:'NEW',package_name:packageName,amount_inr:Number.isFinite(amount)?amount:null,notes:JSON.stringify(details)});
-  if(error){console.error('Project request submission failed:',error);setProjectStatus('Your request could not be submitted. Please try again.',true);return}
+  if(fixedService&&(!Number.isFinite(Number(fixedService.price_inr))||Number(fixedService.price_inr)<=0)){setProjectStatus('This package has no valid fixed price. Please contact Star Visuals.',true);return}
+  if(submitButton){submitButton.disabled=true;submitButton.textContent='Saving project brief…';}
+  const requestPayload={
+    user_id:session.user.id,full_name:details.full_name,email:details.email||session.user.email||'',
+    phone:details.phone,project_name:projectName,service_type:packageName,video_duration:details.video_duration,
+    platform:details.platform,editing_style:details.style,requirements:details.brief,deadline:details.deadline||null,
+    budget:budgetRaw,footage_link:details.footage_link,reference_link:details.reference_link,additional_notes:'',
+    status:'NEW',package_name:packageName,amount_inr:fixedService?Math.round(Number(fixedService.price_inr)):(Number.isFinite(budgetAmount)?budgetAmount:null),
+    notes:JSON.stringify(details)
+  };
+  if(fixedService){requestPayload.request_type='fixed';requestPayload.service_package_id=fixedService.id;}
+  const {data:createdRequest,error}=await db.from('project_requests').insert(requestPayload).select('id').single();
+  if(createdRequest?.id&&fixedService){
+    setProjectStatus('Your brief is saved. Preparing secure checkout…');
+    try{
+      if(typeof window.starVisualsStartServiceCheckout!=='function')throw new Error('Secure checkout is loading. You can continue payment from Dashboard.');
+      const result=await window.starVisualsStartServiceCheckout({projectRequestId:createdRequest.id,servicePackageId:fixedService.id},projectStatus);
+      if(result?.verified){
+        projectForm.reset();setProjectStatus('Payment confirmed. Your editing project is now in the Star Visuals queue.');
+        toast('Service payment confirmed.');
+      }else{
+        if(submitButton){submitButton.disabled=true;submitButton.textContent='Request saved · Pay from Dashboard';}
+        setProjectStatus('Your project brief is saved. Complete payment later from Dashboard → Editing Deal / Project.');
+      }
+    }catch(error){
+      console.error('Fixed service checkout could not start:',error);
+      if(submitButton){submitButton.disabled=true;submitButton.textContent='Request saved · Pay from Dashboard';}
+      setProjectStatus('Your brief is saved, but checkout could not start: '+(error.message||'Please open Dashboard to retry.'),true);
+    }
+    return;
+  }
+  if(error){
+    console.error('Project request submission failed:',error);
+    if(submitButton){submitButton.disabled=false;submitButton.innerHTML='Submit project brief <span>↗</span>';}
+    setProjectStatus('Your request could not be submitted. Please try again.',true);return;
+  }
   projectForm.reset();
-  setProjectStatus('Project enquiry submitted. You can track the deal from My Studio.');
+  if(submitButton){submitButton.disabled=false;submitButton.innerHTML='Submit project brief <span>↗</span>';}
+  setProjectStatus('Project enquiry submitted. You can track the quotation from Dashboard.');
   toast('Project enquiry sent to STAR VISUALS.');
 });
 
@@ -1188,10 +1248,15 @@ async function loadPublicServices(){
   const host=document.getElementById('servicesPricing');
   if(!host){return;}
   if(!db){wireStaticServiceRows();return;}
-  const {data,error}=await db.from('service_packages').select('id,name,description,price_display,sort_order,published').eq('published',true).order('sort_order').limit(100);
+  let {data,error}=await db.from('service_packages').select('id,name,description,price_display,price_inr,pricing_mode,included_revisions,estimated_delivery_days,sort_order,published').eq('published',true).order('sort_order').limit(100);
+  if(error){
+    const legacy=await db.from('service_packages').select('id,name,description,price_display,sort_order,published').eq('published',true).order('sort_order').limit(100);
+    data=(legacy.data||[]).map(service=>({...service,pricing_mode:'custom',price_inr:null}));
+    error=legacy.error;
+  }
   if(error||!data?.length)return;
   host.innerHTML=`<div class="pricing-head"><span>✦ EDITING SERVICE / PACKAGE</span><span>STARTING PRICE</span></div>`+
-    data.map((service,index)=>`<button class="price-row service-price-row" type="button" data-service-name="${escapeHtml(service.name)}"><div><span class="price-index">${String(index+1).padStart(2,'0')}</span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(service.description||'Professional editing service')}</small></div><b>${escapeHtml(service.price_display||'Contact for quote')}</b></button>`).join('');
+    data.map((service,index)=>`<button class="price-row service-price-row" type="button" data-service-name="${escapeHtml(service.name)}" data-service-package-id="${escapeHtml(service.id)}" data-pricing-mode="${escapeHtml(service.pricing_mode||'custom')}"><div><span class="price-index">${String(index+1).padStart(2,'0')}</span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(service.description||'Professional editing service')}</small></div><b>${service.pricing_mode==='fixed'&&Number(service.price_inr)>0?'PAY '+ '₹'+Number(service.price_inr).toLocaleString('en-IN'):escapeHtml(service.price_display||'Request a quote')}</b></button>`).join('');
   wireStaticServiceRows();
 }
 
@@ -1201,7 +1266,7 @@ function wireStaticServiceRows(){
     button.dataset.serviceWired='1';
     button.addEventListener('click',()=>{
       const service=button.dataset.serviceName||'';
-      location.href=`project.html?service=${encodeURIComponent(service)}`;
+      const packageId=button.dataset.servicePackageId||'';const mode=button.dataset.pricingMode||'custom';location.href=mode==='fixed'&&packageId?`project.html?servicePackageId=${encodeURIComponent(packageId)}`:`project.html?service=${encodeURIComponent(service)}`;
     });
   });
 }
@@ -1209,9 +1274,13 @@ function wireStaticServiceRows(){
 async function loadAdminServices(){
   const list=document.getElementById('adminServiceList');
   if(!list||!db)return;
-  const {data,error}=await db.from('service_packages').select('id,name,description,price_display,sort_order,published').order('sort_order').limit(100);
-  if(error){list.innerHTML='<div class="admin-empty">Services could not be loaded. Run the admin migration SQL first.</div>';return;}
-  list.innerHTML=(data||[]).map(s=>`<article class="admin-request"><div class="admin-request-head"><div><span class="admin-index">${s.published?'Published':'Draft'}</span><h3>${escapeHtml(s.name)}</h3></div><div class="asset-admin-actions compact"><button class="outline-btn" type="button" data-service-edit="${s.id}">Edit price</button><button class="outline-btn" type="button" data-service-delete="${s.id}">Delete</button></div></div><div class="admin-request-grid"><div><span>PRICE</span><strong>${escapeHtml(s.price_display)}</strong></div><div><span>ORDER</span><strong>${Number(s.sort_order||0)}</strong></div><div><span>STATUS</span><strong>${s.published?'LIVE':'DRAFT'}</strong></div></div><div class="admin-brief"><span>DESCRIPTION</span><p>${escapeHtml(s.description||'')}</p></div></article>`).join('')||'<div class="admin-empty">No services yet.</div>';
+  let {data,error}=await db.from('service_packages').select('id,name,description,price_display,price_inr,pricing_mode,included_revisions,estimated_delivery_days,sort_order,published').order('sort_order').limit(100);
+  if(error){
+    const legacy=await db.from('service_packages').select('id,name,description,price_display,sort_order,published').order('sort_order').limit(100);
+    if(legacy.error){list.innerHTML='<div class="admin-empty">Services could not be loaded.</div>';return;}
+    data=(legacy.data||[]).map(service=>({...service,pricing_mode:'custom',price_inr:null}));
+  }
+  list.innerHTML=(data||[]).map(s=>`<article class="admin-request"><div class="admin-request-head"><div><span class="admin-index">${s.published?'Published':'Draft'}</span><h3>${escapeHtml(s.name)}</h3></div><div class="asset-admin-actions compact"><button class="outline-btn" type="button" data-service-edit="${s.id}">Edit price</button><button class="outline-btn" type="button" data-service-delete="${s.id}">Delete</button></div></div><div class="admin-request-grid"><div><span>DISPLAY PRICE</span><strong>${escapeHtml(s.price_display)}</strong></div><div><span>CHECKOUT</span><strong>${s.pricing_mode==='fixed'?'FIXED · '+(s.price_inr!=null?'₹'+Number(s.price_inr).toLocaleString('en-IN'):'PRICE MISSING'):'CUSTOM QUOTE'}</strong></div><div><span>ORDER / STATUS</span><strong>${Number(s.sort_order||0)} · ${s.published?'LIVE':'DRAFT'}</strong></div></div><div class="admin-brief"><span>DESCRIPTION</span><p>${escapeHtml(s.description||'')}</p></div></article>`).join('')||'<div class="admin-empty">No services yet.</div>';
 }
 
 async function saveServiceForm(event){
@@ -1222,12 +1291,20 @@ async function saveServiceForm(event){
     name:document.getElementById('serviceName')?.value.trim(),
     description:document.getElementById('serviceDescription')?.value.trim(),
     price_display:document.getElementById('servicePrice')?.value.trim(),
+    pricing_mode:document.getElementById('servicePricingMode')?.value||'custom',
+    price_inr:document.getElementById('servicePriceInr')?.value.trim()?Number(document.getElementById('servicePriceInr').value):null,
+    included_revisions:document.getElementById('serviceRevisions')?.value.trim()?Number(document.getElementById('serviceRevisions').value):null,
+    estimated_delivery_days:document.getElementById('serviceDeliveryDays')?.value.trim()?Number(document.getElementById('serviceDeliveryDays').value):null,
     sort_order:Number(document.getElementById('serviceSort')?.value||0),
     published:document.getElementById('servicePublished')?.value==='true',
     updated_at:new Date().toISOString()
   };
-  if(!payload.name||!payload.price_display){setAdminFeatureStatus('serviceStatus','Service name and price are required.',true);return;}
-  const result=id?await db.from('service_packages').update(payload).eq('id',id):await db.from('service_packages').insert(payload);
+  if(!payload.name||!payload.price_display){setAdminFeatureStatus('serviceStatus','Service name and display price are required.',true);return;}if(payload.pricing_mode==='fixed'&&(!Number.isFinite(payload.price_inr)||payload.price_inr<=0)){setAdminFeatureStatus('serviceStatus','Enter a valid fixed price before enabling checkout.',true);return;}
+  let result=id?await db.from('service_packages').update(payload).eq('id',id):await db.from('service_packages').insert(payload);
+  if(result.error&&payload.pricing_mode==='custom'){
+    const legacyPayload={name:payload.name,description:payload.description,price_display:payload.price_display,sort_order:payload.sort_order,published:payload.published,updated_at:payload.updated_at};
+    result=id?await db.from('service_packages').update(legacyPayload).eq('id',id):await db.from('service_packages').insert(legacyPayload);
+  }
   if(result.error){setAdminFeatureStatus('serviceStatus',friendlyError(result.error),true);return;}
   document.getElementById('serviceForm')?.reset();document.getElementById('serviceEditId').value='';
   setAdminFeatureStatus('serviceStatus','Service saved. Public pricing has been updated.');
@@ -1328,7 +1405,7 @@ function setupAdminStudio(){
   document.getElementById('serviceReset')?.addEventListener('click',()=>{document.getElementById('serviceForm')?.reset();document.getElementById('serviceEditId').value='';});
   document.getElementById('adminServiceList')?.addEventListener('click',async e=>{
     const edit=e.target.closest('[data-service-edit]'),del=e.target.closest('[data-service-delete]');
-    if(edit){const {data}=await db.from('service_packages').select('id,name,description,price_display,sort_order,published').eq('id',edit.dataset.serviceEdit).maybeSingle();if(data){document.getElementById('serviceEditId').value=data.id;document.getElementById('serviceName').value=data.name;document.getElementById('serviceDescription').value=data.description||'';document.getElementById('servicePrice').value=data.price_display;document.getElementById('serviceSort').value=data.sort_order;document.getElementById('servicePublished').value=String(data.published);}}
+    if(edit){let {data}=await db.from('service_packages').select('id,name,description,price_display,price_inr,pricing_mode,included_revisions,estimated_delivery_days,sort_order,published').eq('id',edit.dataset.serviceEdit).maybeSingle();if(!data){const legacy=await db.from('service_packages').select('id,name,description,price_display,sort_order,published').eq('id',edit.dataset.serviceEdit).maybeSingle();data=legacy.data?{...legacy.data,pricing_mode:'custom',price_inr:null}:null;}if(data){document.getElementById('serviceEditId').value=data.id;document.getElementById('serviceName').value=data.name;document.getElementById('serviceDescription').value=data.description||'';document.getElementById('servicePrice').value=data.price_display||'';document.getElementById('servicePricingMode').value=data.pricing_mode||'custom';document.getElementById('servicePriceInr').value=data.price_inr??'';document.getElementById('serviceRevisions').value=data.included_revisions??'';document.getElementById('serviceDeliveryDays').value=data.estimated_delivery_days??'';document.getElementById('serviceSort').value=data.sort_order;document.getElementById('servicePublished').value=String(data.published);window.scrollTo({top:document.getElementById('serviceForm').offsetTop-100,behavior:'smooth'});}}
     if(del){if(!confirm('Delete this service?'))return;await db.from('service_packages').delete().eq('id',del.dataset.serviceDelete);await loadAdminServices();await loadPublicServices();}
   });
   document.getElementById('courseAdminForm')?.addEventListener('submit',saveCourseForm);

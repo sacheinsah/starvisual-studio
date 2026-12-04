@@ -1,0 +1,21 @@
+/* Phase 7 — project collaboration and private delivery workspace */
+.spw-workspace{display:grid;gap:18px;margin-top:22px}
+.spw-card{background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));border:1px solid rgba(255,255,255,.11);border-radius:22px;padding:22px;min-width:0}
+.spw-card>header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+.spw-card h3{font-size:clamp(20px,3vw,28px);margin:7px 0}.spw-card h4{font-size:14px;letter-spacing:.04em;margin:0 0 12px}
+.spw-card small,.spw-muted{color:rgba(255,255,255,.58)}.spw-status{border:1px solid rgba(139,92,246,.45);background:rgba(139,92,246,.12);border-radius:999px;padding:7px 11px;font-size:11px;text-transform:uppercase;white-space:nowrap}
+.spw-progress{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:rgba(255,255,255,.65)}
+.spw-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}.spw-columns>section{min-width:0}
+.spw-messages{display:grid;gap:9px;max-height:340px;overflow:auto;margin-bottom:12px}
+.spw-message{padding:11px 13px;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:rgba(255,255,255,.035)}.spw-message.mine{border-color:rgba(34,211,238,.24);background:rgba(34,211,238,.055)}
+.spw-message>div{display:flex;justify-content:space-between;gap:12px;font-size:11px}.spw-message time{color:rgba(255,255,255,.45)}
+.spw-message p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font-size:13px;line-height:1.55}
+.spw-card textarea,.spw-card input,.spw-card select{width:100%;background:#101014;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:11px;padding:11px;margin:7px 0}.spw-card textarea{resize:vertical}
+.spw-card form .btn,.spw-card form .outline-btn{margin-top:7px}.spw-feedback{font-size:12px;min-height:17px;color:#67e8f9;margin:7px 0}.spw-error,.spw-feedback.error{color:#fca5a5}
+.spw-files{display:grid;gap:8px}.spw-file{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px;border:1px solid rgba(255,255,255,.09);border-radius:12px}
+.spw-file>div{min-width:0;display:grid;gap:4px}.spw-file b{overflow-wrap:anywhere;font-size:13px}.spw-file small{font-size:11px}.spw-file button{flex-shrink:0}
+.spw-subhead{margin-top:22px!important}.spw-upload{padding:13px;border:1px dashed rgba(255,255,255,.18);border-radius:14px;margin-top:12px}.spw-upload label{font-size:12px;color:rgba(255,255,255,.7)}
+.spw-revision-admin{border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px;margin:9px 0}.spw-revision-admin p,.spw-revision-history p{font-size:13px;white-space:pre-wrap}
+.spw-revision-admin form{display:grid;grid-template-columns:1fr 130px auto;gap:7px;align-items:center}.spw-revision-admin form input,.spw-revision-admin form select{margin:0}.spw-revision-admin form button{white-space:nowrap}
+.spw-revision-history{margin-top:12px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
+@media(max-width:760px){.spw-card{padding:16px;border-radius:17px}.spw-card>header{flex-direction:column}.spw-columns{grid-template-columns:1fr;gap:24px}.spw-revision-admin form{grid-template-columns:1fr}.spw-file{align-items:flex-start}.spw-file button{font-size:11px;padding:8px}}

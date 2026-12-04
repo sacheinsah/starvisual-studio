@@ -10,7 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=20260925-auth-nav-fix-v4">
-<meta name="robots" content="noindex,nofollow,noarchive"><link rel="canonical" href="https://starvisual.in/admin.html"></head>
+<link rel="stylesheet" href="creative-marketplace.css?v=20261204-preview-1">
+<meta name="robots" content="noindex,nofollow,noarchive"><link rel="canonical" href="https://starvisual.in/admin.html"><link rel="stylesheet" href="service-commerce.css?v=20261204-service-commerce-1"><link rel="stylesheet" href="service-project-workflow.css?v=20261204-phase7-1"></head>
 <body>
   <header class="header" id="siteHeader">
     <a class="brand" href="index.html" aria-label="STAR VISUALS home"><span class="brand-star">✦</span><span>STAR</span><b>VISUALS</b></a>
@@ -18,7 +19,7 @@
     <div class="header-right"><button class="outline-btn admin-logout-btn" type="button" id="adminLogoutBtn">Log out</button><button class="menu" type="button" aria-label="Open menu" aria-expanded="false"><i></i><i></i></button></div>
   </header>
   <div class="mobile-nav" aria-hidden="true"><a href="index.html">Home</a><a href="services.html">Services</a><a href="courses.html">Courses</a><a href="admin.html">Admin Panel</a><button type="button" id="adminMobileLogout">Log out</button></div>
-  <main>
+  <nav class="mobile-tabbar" aria-label="Quick navigation"><a href="index.html" data-icon="⌂">Home</a><a href="services.html" data-icon="✦">Services</a><a href="courses.html" data-icon="▤">Courses</a><a href="admin.html" data-icon="⚙" aria-current="page">Admin Panel</a></nav><main>
     <section class="landing-hero compact admin-hero"><div class="eyebrow">STAR VISUALS / ADMIN PANEL</div><h1>Control your<br><em>studio.</em></h1><p>Manage project requests, services, courses, course files, templates and the asset library from one private workspace.</p></section>
     <section class="section admin-section">
       <div class="admin-toolbar"><div><p class="eyebrow">INBOX</p><h2>Editing enquiries</h2></div><button class="outline-btn" type="button" id="adminRefresh">Refresh requests</button></div>
@@ -35,6 +36,10 @@
         <div class="form-grid">
           <label>Service name<input id="serviceName" required></label>
           <label>Starting price / display<input id="servicePrice" placeholder="₹700 – ₹1,000+" required></label>
+          <label>Checkout type<select id="servicePricingMode"><option value="custom">Custom quotation</option><option value="fixed">Fixed-price checkout</option></select></label>
+          <label>Fixed price (₹)<input id="servicePriceInr" type="number" min="1" step="0.01" placeholder="Set only for fixed checkout"></label>
+          <label>Included revisions<input id="serviceRevisions" type="number" min="0" step="1" placeholder="Optional"></label>
+          <label>Estimated delivery (days)<input id="serviceDeliveryDays" type="number" min="1" step="1" placeholder="Optional"></label>
           <label>Sort order<input id="serviceSort" type="number" min="0" value="1"></label>
           <label>Published<select id="servicePublished"><option value="true">Published</option><option value="false">Draft</option></select></label>
         </div>
@@ -131,6 +136,7 @@
   </div>
 </section>
 
+<section class="section admin-section"><div class="admin-toolbar"><div><p class="eyebrow">SERVICE PROJECTS</p><h2>Project delivery workspace</h2></div><button class="outline-btn" type="button" id="adminProjectRefresh">Refresh projects</button></div><p class="auth-note">Track paid projects, message customers, manage revisions and securely deliver files.</p><div class="spw-workspace" id="adminServiceProjectWorkspace"></div></section>
 </main>
   <footer><span>✦ STAR VISUALS</span><span>Private admin workspace</span><span>© 2026</span></footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -138,5 +144,7 @@
   <script src="script.js?v=20260925-auth-nav-fix-v4"></script>
   <script src="asset-upload-fix.js?v=20261005-asset-upload-fix-1"></script>
   <script src="asset-payment-admin.js?v=20261005-auto-payment-1"></script>
+  <script src="service-commerce-ui.js?v=20261204-service-commerce-1"></script>
+  <script src="service-project-workflow.js?v=20261204-phase7-1"></script>
 </body>
 </html>

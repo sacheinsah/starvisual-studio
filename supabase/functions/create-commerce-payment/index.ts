@@ -68,12 +68,12 @@ Deno.serve(async (req) => {
 
     db = adminClient();
     const { data: course, error: courseError } = await db.from('courses')
-      .select('id,title,price_inr,published')
+      .select('id,title,price_inr,price,published')
       .eq('id', courseId).eq('published', true).maybeSingle();
     if (courseError) throw courseError;
     if (!course) return json({ error: 'Published course not found.' }, 404, headers);
 
-    const amountInr = Number(course.price_inr || 0);
+    const amountInr = Number(course.price_inr ?? course.price ?? 0);
     if (!Number.isFinite(amountInr) || amountInr <= 0) {
       return json({ error: 'This course is free. Use the free-enrollment endpoint.' }, 409, headers);
     }

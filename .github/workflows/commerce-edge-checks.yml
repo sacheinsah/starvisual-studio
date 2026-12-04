@@ -36,5 +36,7 @@ jobs:
           deno check supabase/functions/verify-commerce-payment/index.ts
           deno check supabase/functions/enroll-free-course/index.ts
           deno check supabase/functions/razorpay-commerce-webhook/index.ts
+          deno check supabase/functions/create-service-payment/index.ts
+          deno check supabase/functions/verify-service-payment/index.ts
       - name: Test Razorpay webhook payload validation
         run: deno test supabase/functions/razorpay-commerce-webhook/razorpay-webhook-utils_test.ts

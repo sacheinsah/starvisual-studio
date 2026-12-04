@@ -1,7 +1,7 @@
 -- DRAFT ONLY — Star Visuals shared commerce foundation.
 -- This file is intentionally NOT applied to Supabase.
 -- Review against a verified backup/staging restore before execution.
--- RLS is enabled on all new tables; policies are deliberately deferred until
+-- RLS is enabled on all new tables, including the missing course_lesson_materials table; policies are deliberately deferred until
 -- the existing admin helper functions and frontend read paths are verified.
 
 begin;
@@ -170,6 +170,25 @@ create table if not exists public.course_progress (
 create index if not exists course_progress_user_course_idx
   on public.course_progress(user_id, course_id);
 
+-- Existing frontend references this table, but it is absent from the current database.
+-- Add it as part of the course-content foundation so lesson materials can be managed.
+create table if not exists public.course_lesson_materials (
+  id uuid primary key default gen_random_uuid(),
+  lesson_id bigint not null references public.course_lessons(id) on delete cascade,
+  title text not null,
+  material_type text not null default 'file',
+  file_path text,
+  external_url text,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  constraint course_lesson_materials_source_check check (
+    num_nonnulls(file_path, external_url) = 1
+  )
+);
+
+create index if not exists course_lesson_materials_lesson_order_idx
+  on public.course_lesson_materials(lesson_id, sort_order, created_at);
+
 create table if not exists public.asset_favorites (
   user_id uuid not null references auth.users(id) on delete cascade,
   asset_id uuid not null references public.asset_library(id) on delete cascade,
@@ -240,6 +259,7 @@ alter table public.service_quotes enable row level security;
 alter table public.service_projects enable row level security;
 alter table public.service_messages enable row level security;
 alter table public.course_progress enable row level security;
+alter table public.course_lesson_materials enable row level security;
 alter table public.asset_favorites enable row level security;
 alter table public.notifications enable row level security;
 alter table public.admin_activity_logs enable row level security;

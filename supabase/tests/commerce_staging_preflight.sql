@@ -167,3 +167,29 @@ from pg_policies
 where schemaname = 'public'
   and tablename in ('service_quotes','service_projects','service_messages','orders','order_items','payment_transactions')
 order by tablename, policyname;
+
+
+-- Phase 7 project collaboration and private delivery checks.
+select
+  to_regclass('public.service_project_files') as service_project_files_table,
+  to_regclass('public.service_revision_requests') as service_revision_requests_table;
+
+select table_name, column_name, data_type, is_nullable
+from information_schema.columns
+where table_schema='public'
+  and (
+    (table_name='service_projects' and column_name in ('revision_count','revision_limit','customer_reviewed_at'))
+    or (table_name='service_project_files' and column_name in ('project_id','uploaded_by','storage_path','customer_visible','file_kind'))
+    or (table_name='service_revision_requests' and column_name in ('project_id','requested_by','status','admin_response'))
+  )
+order by table_name, ordinal_position;
+
+select schemaname, tablename, policyname, roles, cmd
+from pg_policies
+where (schemaname='public' and tablename in ('service_project_files','service_revision_requests'))
+   or (schemaname='storage' and tablename='objects' and policyname ilike '%service project files%')
+order by schemaname, tablename, policyname;
+
+select id, name, public, file_size_limit
+from storage.buckets
+where id='service-project-files';

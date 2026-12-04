@@ -107,9 +107,10 @@
         await refreshHost($('adminServiceProjectWorkspace'),loadAdmin);
       }else if(form.matches('[data-spw-revision-response]')){
         const fd=new FormData(form),newStatus=String(fd.get('status')),response=String(fd.get('response')||'').trim();
+        const {data:before,error:beforeError}=await db.from('service_revision_requests').select('status').eq('id',form.dataset.spwRevisionResponse).maybeSingle();if(beforeError)throw beforeError;
         const {error}=await db.from('service_revision_requests').update({status:newStatus,admin_response:response,updated_at:new Date().toISOString()}).eq('id',form.dataset.spwRevisionResponse);if(error)throw error;
-        if(newStatus==='completed'){
-          const {data:project}=await db.from('service_projects').select('revision_count').eq('id',projectId).maybeSingle();
+        if(newStatus==='completed'&&before?.status!=='completed'){
+          const {data:project,error:projectReadError}=await db.from('service_projects').select('revision_count').eq('id',projectId).maybeSingle();if(projectReadError)throw projectReadError;
           const {error:projectError}=await db.from('service_projects').update({revision_count:Number(project?.revision_count||0)+1,status:'in_progress',updated_at:new Date().toISOString()}).eq('id',projectId);if(projectError)throw projectError;
         }
         say(feedback,'Revision updated.');

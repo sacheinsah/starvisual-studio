@@ -81,8 +81,9 @@ create unique index if not exists payment_transactions_provider_payment_uidx
   where provider_payment_id is not null;
 create index if not exists payment_transactions_order_idx
   on public.payment_transactions(order_id, created_at desc);
-create index if not exists payment_transactions_provider_order_idx
-  on public.payment_transactions(provider, provider_order_id);
+create unique index if not exists payment_transactions_provider_order_uidx
+  on public.payment_transactions(provider, provider_order_id)
+  where provider_order_id is not null;
 
 create table if not exists public.payment_webhook_events (
   id uuid primary key default gen_random_uuid(),

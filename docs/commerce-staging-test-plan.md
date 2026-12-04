@@ -107,3 +107,35 @@ Do not merge PR #5 or deploy these functions until:
 - migration and rollback/recovery steps are reviewed.
 
 Record test date, staging project ref, migration commit SHAs, test account labels (never passwords/tokens), results, and unresolved issues in the PR. Production release still requires the owner's explicit approval.
+
+
+## 8. Fixed-price service checkout and custom quotes
+
+Prerequisite: all three draft migrations have been applied to the restored staging database and the service commerce Edge Functions have been deployed to the staging project only.
+
+### Fixed-price package tests
+
+- Admin creates a custom-quote package with no numeric fixed price; public service enquiry continues to work and no checkout button is offered.
+- Admin creates a fixed package with a positive `price_inr`; invalid zero/negative fixed prices are rejected by the database constraint and admin form.
+- Customer A submits a brief for the fixed package. Confirm the request is owned by A, carries `request_type='fixed'`, and is linked to the package.
+- Alter the browser payload to submit a different amount. The Edge Function must ignore it and use the current published database package price.
+- Customer B attempts to pay for A's request/package ID. The Edge Function must return not found/forbidden and create no order.
+- Complete a captured Razorpay test payment. Confirm exactly one paid order, one captured payment transaction, one service project in `queued`, and request status `APPROVED`.
+- Close checkout before payment. Confirm the request remains saved and can resume checkout from Dashboard without creating duplicate order items.
+- Retry payment verification and deliver duplicate webhook events. Confirm one service project and no duplicate fulfillment.
+
+### Custom quote tests
+
+- Admin creates quote version 1 with amount, scope, revisions, delivery estimate and expiry. Confirm status `sent` and customer can read it only for their own project request.
+- Customer B attempts to retrieve or pay Customer A's quote. Access must be denied.
+- Expired quote and superseded quote IDs must not create payment orders.
+- Customer A accepts the latest sent quote and completes a captured test payment. Confirm quote becomes `accepted`, request becomes `APPROVED`, order and payment are captured, and one queued service project is created.
+- Admin attempts to send a revised quote while an associated service order is pending. The UI must block the change.
+- Test concurrent duplicate payment callbacks and webhook deliveries; verify idempotent service-project upsert and inspect partial failures between transaction/order/request/project writes.
+
+### Regression
+
+- Existing custom project enquiry submission, request status changes and admin notes continue to work.
+- Existing service package edit/create/delete, courses checkout, course enrollment, asset checkout and asset downloads remain unaffected.
+- Verify desktop and mobile layouts, including Dashboard payment recovery and Admin quote forms.
+- Do not use live Razorpay keys or production Supabase. Do not merge or deploy without explicit owner approval.

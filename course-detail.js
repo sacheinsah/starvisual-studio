@@ -70,12 +70,116 @@
     return enrolled;
   }
 
+  async function loadRazorpayCheckout() {
+    if (window.Razorpay) return;
+    if (window.__starVisualsRazorpayLoader) return window.__starVisualsRazorpayLoader;
+    window.__starVisualsRazorpayLoader = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () => window.Razorpay ? resolve() : reject(new Error('Razorpay checkout could not be initialized.'));
+      script.onerror = () => reject(new Error('Could not load the secure payment checkout. Please try again.'));
+      document.head.appendChild(script);
+    });
+    return window.__starVisualsRazorpayLoader;
+  }
+
+  async function callCourseFunction(name, body) {
+    const { data, error } = await window.db.functions.invoke(name, { body });
+    if (error) {
+      console.error(name + ' error:', error);
+      throw new Error(data?.error || error.message || 'The request could not be completed.');
+    }
+    if (data?.error) throw new Error(data.error);
+    return data || {};
+  }
+
+  async function enrollFreeCourse() {
+    const result = await callCourseFunction('enroll-free-course', { courseId: course.id });
+    if (!result.enrolled) throw new Error('The free enrollment could not be confirmed.');
+    enrolled = true;
+    enrollBtn.dataset.enrolled = 'true';
+    enrollBtn.textContent = 'Enrolled ✓';
+    setStatus('Enrollment successful. Your course content is now unlocked.');
+    await loadLessons();
+  }
+
+  async function startPaidCourseCheckout() {
+    const order = await callCourseFunction('create-commerce-payment', {
+      itemType: 'course',
+      itemId: course.id
+    });
+    if (order.alreadyEnrolled) {
+      enrolled = true;
+      enrollBtn.dataset.enrolled = 'true';
+      enrollBtn.textContent = 'Enrolled ✓';
+      await loadLessons();
+      return;
+    }
+    if (!order.providerOrderId || !order.keyId || !order.amount) {
+      throw new Error('The payment order was incomplete. Please try again.');
+    }
+
+    await loadRazorpayCheckout();
+    setStatus('Complete your secure payment in the Razorpay window.');
+    const checkout = new window.Razorpay({
+      key: order.keyId,
+      amount: order.amount,
+      currency: order.currency || 'INR',
+      name: 'STAR VISUALS',
+      description: order.courseTitle || course.title,
+      order_id: order.providerOrderId,
+      prefill: { email: order.email || '' },
+      theme: { color: '#8b5cf6' },
+      modal: {
+        ondismiss: () => {
+          if (!enrolled) {
+            enrollBtn.disabled = false;
+            enrollBtn.textContent = 'Pay ₹' + Number(course.price_inr || 0).toLocaleString('en-IN') + ' →';
+            setStatus('Checkout closed. Your course has not been unlocked.');
+          }
+        }
+      },
+      handler: async response => {
+        enrollBtn.disabled = true;
+        enrollBtn.textContent = 'Verifying payment…';
+        setStatus('Payment received. Verifying with Razorpay…');
+        try {
+          const verified = await callCourseFunction('verify-commerce-payment', {
+            orderId: order.orderId,
+            razorpayOrderId: response.razorpay_order_id,
+            razorpayPaymentId: response.razorpay_payment_id,
+            razorpaySignature: response.razorpay_signature
+          });
+          if (!verified.verified) throw new Error(verified.error || 'Payment could not be verified.');
+          enrolled = true;
+          enrollBtn.dataset.enrolled = 'true';
+          enrollBtn.textContent = 'Enrolled ✓';
+          setStatus('Payment verified. Your course is now unlocked.');
+          await loadLessons();
+        } catch (error) {
+          console.error('Course payment verification failed:', error);
+          setStatus(error.message || 'Payment verification is pending. Please refresh shortly or contact support.', true);
+          enrollBtn.disabled = false;
+          enrollBtn.textContent = 'Verify payment / Retry';
+        }
+      }
+    });
+    checkout.on('payment.failed', response => {
+      const message = response?.error?.description || 'Payment was not completed. You can try again.';
+      setStatus(message, true);
+      enrollBtn.disabled = false;
+      enrollBtn.textContent = 'Pay ₹' + Number(course.price_inr || 0).toLocaleString('en-IN') + ' →';
+    });
+    checkout.open();
+  }
+
   async function enrollCourse() {
-    if (!course || !window.db) return;
+    if (!course || !window.db || !enrollBtn) return;
     currentSession = await getSession();
     if (!currentSession?.user) {
-      const returnTo = `${location.pathname}${location.search}`;
-      location.href = `login.html?returnTo=${encodeURIComponent(returnTo)}`;
+      const returnTo = location.pathname + location.search;
+      location.href = 'login.html?returnTo=' + encodeURIComponent(returnTo);
       return;
     }
     if (enrollBtn.dataset.enrolled === 'true') {
@@ -83,21 +187,27 @@
       await loadLessons();
       return;
     }
+
     enrollBtn.disabled = true;
-    enrollBtn.textContent = 'Joining…';
-    const { error } = await window.db.from('enrollments').insert({ user_id: currentSession.user.id, course_id: course.id });
-    enrollBtn.disabled = false;
-    if (error && !/duplicate|unique/i.test(error.message || '')) {
-      console.error('Enrollment error:', error);
-      setStatus(error.message || 'Could not enroll in this course.', true);
-      enrollBtn.textContent = 'Join course →';
-      return;
+    enrollBtn.textContent = 'Preparing…';
+    try {
+      const amount = Number(course.price_inr || 0);
+      if (!Number.isFinite(amount) || amount < 0) throw new Error('This course has an invalid price. Please contact Star Visuals.');
+      if (amount === 0) {
+        await enrollFreeCourse();
+        enrollBtn.disabled = false;
+      } else {
+        await startPaidCourseCheckout();
+        if (enrolled) enrollBtn.disabled = false;
+      }
+    } catch (error) {
+      console.error('Course enrollment failed:', error);
+      setStatus(error.message || 'Could not start course enrollment.', true);
+      enrollBtn.disabled = false;
+      enrollBtn.textContent = Number(course.price_inr || 0) > 0
+        ? 'Pay ₹' + Number(course.price_inr).toLocaleString('en-IN') + ' →'
+        : 'Join course →';
     }
-    enrolled = true;
-    enrollBtn.dataset.enrolled = 'true';
-    enrollBtn.textContent = 'Enrolled ✓';
-    setStatus('Enrollment successful. Your course content is now unlocked.');
-    await loadLessons();
   }
 
   async function loadLessons() {

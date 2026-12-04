@@ -227,13 +227,24 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (requestError) throw requestError;
       if (!request || request.user_id !== order.user_id) throw new Error('Service request owner does not match the order.');
+      let revisionLimit = 1;
       if (item.service_quote_id) {
+        const { data: quoteRow, error: quoteReadError } = await db.from('service_quotes')
+          .select('revision_limit').eq('id', item.service_quote_id).maybeSingle();
+        if (quoteReadError) throw quoteReadError;
+        revisionLimit = Math.max(0, Number(quoteRow?.revision_limit ?? 1));
         const { error: quoteError } = await db.from('service_quotes').update({
           status: 'accepted',
           responded_at: processedAt,
           updated_at: processedAt,
         }).eq('id', item.service_quote_id).eq('project_request_id', request.id);
         if (quoteError) throw quoteError;
+      }
+      if (!item.service_quote_id && item.service_package_id) {
+        const { data: packageRow, error: packageError } = await db.from('service_packages')
+          .select('included_revisions').eq('id', item.service_package_id).maybeSingle();
+        if (packageError) throw packageError;
+        revisionLimit = Math.max(0, Number(packageRow?.included_revisions ?? 1));
       }
       const { error: requestUpdateError } = await db.from('project_requests').update({
         status: 'APPROVED',
@@ -245,6 +256,7 @@ Deno.serve(async (req) => {
         order_id: order.id,
         user_id: order.user_id,
         status: 'queued',
+        revision_limit: revisionLimit,
         deadline: request.deadline ? new Date(request.deadline + 'T23:59:59').toISOString() : null,
         updated_at: processedAt,
       }, { onConflict: 'project_request_id' });

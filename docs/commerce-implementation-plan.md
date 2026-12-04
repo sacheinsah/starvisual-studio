@@ -53,6 +53,16 @@ Important integration limitation: the current checkout and order data model is a
 
 Do not apply policy changes until the current frontend lesson access and admin workflows have been traced and the replacement policies are ready.
 
+
+### Security-advisor follow-up (read-only audit, 2026-12-04)
+
+- Supabase reports six `SECURITY DEFINER` functions executable by `anon` and seven executable by `authenticated`: `asset_order_cancel`, `asset_order_mark_paid`, `asset_order_reject`, `asset_purchase_is_admin`, `is_admin`, `record_asset_download`, plus `project_request_admin_check` for authenticated users.
+- The RPC bodies inspected include user/admin checks, so this is not evidence of an immediate privilege-escalation exploit. However, default `PUBLIC` EXECUTE grants unnecessarily expose these privileged functions. Plan to revoke broad EXECUTE grants and grant only the required role(s), retaining the ownership/admin checks.
+- Before revoking `anon` execution on `is_admin()`, split the current anon-facing `asset_library` and `service_packages` SELECT policies. They currently call `is_admin()` in policies shared by anon and authenticated roles; an anon policy must not call a helper it can no longer execute.
+- The `asset_orders` policies currently target `PUBLIC`; narrow them to `authenticated`, since anonymous users have no legitimate asset-order access.
+- `project_request_admins` has RLS enabled and no policies. Keep it fail-closed if it is intended as a server-managed allowlist; add client policies only if a verified frontend workflow needs direct access.
+- Supabase also reports leaked-password protection disabled. Enable it in Auth settings as a separate, explicitly verified configuration change; do not combine it silently with the schema rollout.
+
 ## 3. Proposed additive schema
 
 ### Shared commerce

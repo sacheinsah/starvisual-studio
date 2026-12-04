@@ -7,6 +7,10 @@ on:
     paths:
       - 'supabase/functions/**'
       - 'supabase/config.toml'
+      - 'script.js'
+      - 'service-commerce-ui.js'
+      - 'course-detail.js'
+      - '*.html'
       - '.github/workflows/commerce-edge-checks.yml'
   push:
     branches:
@@ -40,3 +44,8 @@ jobs:
           deno check supabase/functions/verify-service-payment/index.ts
       - name: Test Razorpay webhook payload validation
         run: deno test supabase/functions/razorpay-commerce-webhook/razorpay-webhook-utils_test.ts
+      - name: Check browser JavaScript syntax
+        run: |
+          node --check script.js
+          node --check service-commerce-ui.js
+          node --check course-detail.js

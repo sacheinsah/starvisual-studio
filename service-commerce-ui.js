@@ -163,6 +163,16 @@
         const {data:sessionData}=await db.auth.getSession();const user=sessionData?.session?.user;
         if(!user)throw new Error('Admin session expired. Please sign in again.');
         const requestId=form.dataset.quoteRequest;
+        const {data:existingItems,error:existingItemsError}=await db.from('order_items').select('order_id')
+          .eq('project_request_id',requestId).eq('item_type','service');
+        if(existingItemsError)throw existingItemsError;
+        const existingOrderIds=(existingItems||[]).map(item=>item.order_id);
+        if(existingOrderIds.length){
+          const {data:pendingOrders,error:pendingError}=await db.from('orders').select('id')
+            .in('id',existingOrderIds).eq('status','pending_payment');
+          if(pendingError)throw pendingError;
+          if(pendingOrders?.length)throw new Error('A service checkout is already pending for this request. Ask the customer to finish or close that payment before sending a revised quote.');
+        }
         const amount=Number(form.elements.amount.value);const scope=String(form.elements.scope.value||'').trim();
         const revisions=Number(form.elements.revisions.value);const days=Number(form.elements.days.value)||null;const expiryDays=Number(form.elements.expiry.value)||7;
         if(!Number.isFinite(amount)||amount<=0||!scope)throw new Error('Enter a valid quote amount and scope.');

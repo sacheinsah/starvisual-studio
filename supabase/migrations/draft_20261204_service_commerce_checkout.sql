@@ -17,9 +17,9 @@ alter table public.order_items
     num_nonnulls(asset_id, course_id, service_package_id, service_quote_id) = 1
   ),
   add constraint order_items_type_matches_product check (
-    (item_type = 'asset' and asset_id is not null and course_id is null and service_package_id is null and service_quote_id is null)
-    or (item_type = 'course' and course_id is not null and asset_id is null and service_package_id is null and service_quote_id is null)
-    or (item_type = 'service' and asset_id is null and course_id is null and num_nonnulls(service_package_id, service_quote_id) = 1)
+    (item_type = 'asset' and asset_id is not null and course_id is null and service_package_id is null and service_quote_id is null and project_request_id is null)
+    or (item_type = 'course' and course_id is not null and asset_id is null and service_package_id is null and service_quote_id is null and project_request_id is null)
+    or (item_type = 'service' and asset_id is null and course_id is null and num_nonnulls(service_package_id, service_quote_id) = 1 and project_request_id is not null)
   );
 
 create unique index if not exists order_items_service_quote_uidx

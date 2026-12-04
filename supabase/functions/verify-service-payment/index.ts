@@ -1,6 +1,6 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-const allowedOrigins=new Set(['https://starvisual.in','https://www.starvisual.in','http://localhost:3000','http://localhost:5500','http://127.0.0.1:3000','http://127.0.0.1:5500']);
+const allowedOrigins=new Set(['https://starvisual.in','https://www.starvisual.in','https://starvisual-studio-git-preview-crea-0c5db8-sacheinsah-s-projects.vercel.app','http://localhost:3000','http://localhost:5500','http://127.0.0.1:3000','http://127.0.0.1:5500']);
 function cors(req:Request){const origin=req.headers.get('Origin')||'';return {'Access-Control-Allow-Origin':allowedOrigins.has(origin)?origin:'https://starvisual.in','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};}
 function json(data:unknown,status=200,headers:Record<string,string>={}){return new Response(JSON.stringify(data),{status,headers:{...headers,'Content-Type':'application/json'}});}
 function envKey(namedName:string,...fallbacks:string[]){const named=Deno.env.get(namedName);if(named){try{const parsed=JSON.parse(named);const value=parsed.default||Object.values(parsed)[0];if(typeof value==='string')return value;}catch{}}for(const name of fallbacks){const value=Deno.env.get(name);if(value)return value;}return '';}

@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
     if (!tx) {
       await db.from('payment_webhook_events').update({ processing_status: 'failed' })
         .eq('provider', 'razorpay').eq('event_id', eventId);
-      return json({ received: true, unmatched: true, retryable: true }, 202);
+      return json({ received: true, unmatched: true, retryable: true }, 500);
     }
     if (Number(payment.amount) !== Math.round(Number(tx.amount) * 100) || tx.currency !== 'INR') {
       throw new Error('Webhook amount or currency does not match the internal transaction.');

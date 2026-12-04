@@ -234,3 +234,56 @@ Do not apply policy changes until the current frontend lesson access and admin w
 ## 8. Release boundaries
 
 This document is committed only to the preview branch. It does not apply migrations, deploy Edge Functions, change secrets, modify payment mode, or merge/push to `main`.
+
+
+## 9. Phase 2 validation update (read-only, 2026-12-04)
+
+The following checks were run against the connected production Supabase project using read-only queries. No SQL writes, migrations, Edge Function deployments, Auth setting changes, or payment-setting changes were made.
+
+### Live data snapshot
+
+- `courses`: 1 row — published `Editing Masterclass`, course ID `3`, `price_inr = 999`.
+- `course_lessons`: 0 rows at the time of this check.
+- `enrollments`: 3 rows.
+- `asset_orders`: 6 rows.
+- `project_requests`: 5 rows.
+- `profiles`: 1 row.
+
+The course lesson count is currently zero, so the earlier reported lesson-content issue should be rechecked after the admin lesson workflow is used; do not infer that lesson data exists. Preserve all existing rows in every table.
+
+### Schema compatibility checks
+
+- The live primary/foreign key types match the draft's principal references: `courses.id` and `course_lessons.id` are `bigint`; `asset_library.id`, `service_packages.id`, and `project_requests.id` are `uuid`.
+- The referenced tables and columns used by the draft were found in the live schema.
+- This is a metadata compatibility check only. The migration has not been executed against a staging database, so SQL execution, constraint compatibility with existing values, grants, and rollback behavior remain unverified.
+
+### Confirmed course access findings
+
+- The live `course_lessons` SELECT policy for `authenticated` uses `USING (true)`.
+- The live `enrollments` INSERT policy only verifies that `user_id = auth.uid()`; it does not require a verified paid order or distinguish free from paid courses.
+- `course-detail.js` directly inserts into `enrollments` from the browser after the user clicks Join. The current published course is priced at ₹999, so the paid-course entitlement path is not payment-gated.
+- The only inspected `course_lessons` write policy is admin INSERT. No matching admin UPDATE or DELETE policy was returned.
+- The `course-files` bucket is private. Its only matching Storage policy is admin INSERT; no SELECT policy was found. The lesson page calls `createSignedUrl()` using the user client, so enrolled users currently have no matching Storage SELECT entitlement policy.
+- The live `course_lessons` table has zero rows and `course_lesson_materials` is absent. The frontend still queries `course_lesson_materials`.
+
+### Existing Edge Function review
+
+- Existing asset payment functions authenticate the requesting user and create Razorpay orders server-side using Edge Function secrets. The verification function checks the HMAC signature and retrieves the provider payment before marking an asset order paid. Keep these functions asset-specific until a shared commerce implementation is fully designed and tested.
+- The current webhook records an event before matching it to an internal asset order. If an event is first received before its order is matchable, the function returns an unmatched response after persisting the event; a later retry can be treated as a duplicate without reprocessing. Add a retryable event-processing state or reconcile unmatched events.
+- The current asset payment creation path can update a pending internal order's amount when the asset price changes while retaining the previous provider order ID. That can leave the internal amount out of sync with the Razorpay order. A changed price must invalidate/reconcile the old provider order and create a new provider order safely.
+- The asset download function creates a short-lived signed URL for private Storage paths after checking the paid asset order. Preserve this server-side entitlement check; do not replace it with public bucket access.
+
+### Additional migration review items
+
+- Add a constraint preventing `discount_amount` from exceeding `subtotal`.
+- Validate course-progress consistency so `course_progress.course_id` must match the referenced lesson's `course_id`; a simple pair of independent foreign keys does not guarantee this.
+- Decide whether generic notification relations need to support bigint course IDs; the current proposed `related_id uuid` cannot directly represent them.
+- Backfill `service_packages.price_inr` only when the existing `price_display` can be parsed unambiguously. Leave ambiguous/custom prices null and require an explicit admin price decision.
+- The new tables are intentionally RLS-enabled and policy-free in the draft. Do not connect frontend reads/writes until a separate, tested policy migration is ready.
+
+### Phase 2 status
+
+- Completed: read-only schema/type check, current data inventory, course policy review, Storage policy review, admin-helper inspection, existing asset payment function review.
+- Not completed: staging/restore validation, migration execution, policy migration, payment function implementation, frontend checkout changes, automated authorization tests.
+- The paid Supabase branch was declined by the owner and was not created. No hourly branch cost is active.
+- Continue with preview-branch source and migration drafts only. Any production database change, Edge Function deployment, Auth configuration change, payment configuration change, or production release requires separate explicit approval.

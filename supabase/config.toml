@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.razorpay-commerce-webhook]
 verify_jwt = false
+
+[functions.create-service-payment]
+verify_jwt = false
+
+[functions.verify-service-payment]
+verify_jwt = false

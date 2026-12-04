@@ -360,3 +360,22 @@ A second source review compared the draft migrations and Edge Functions against 
 These fixes are source-level corrections only. They have not been executed against PostgreSQL, compiled with Deno, or tested with real anon/customer/admin JWTs. There is still no staging restore, and the live production course currently has zero lesson rows, so lesson-file entitlement behavior cannot be exercised against representative content yet.
 
 Before any production release, the required staging suite remains: apply foundation then policy draft to a restored database; run migration rollback/restore checks; test anon, enrolled customer, non-enrolled customer and admin RLS; run Deno type checks; use Razorpay test mode for captured, failed, mismatched and duplicate webhook cases; and run browser checkout/enrollment end-to-end. Do not deploy or apply these drafts to production as part of this validation.
+
+
+## 12. Phase 5 webhook hardening and automated source checks (2026-12-04)
+
+The following changes were committed to the preview branch only:
+
+- Extracted Razorpay payment-entity parsing and captured-INR event validation into `razorpay-webhook-utils.ts`.
+- Added Deno unit tests for both documented payload shapes: `payment.captured` (payment entity) and `order.paid` (payment plus order entities), as well as malformed, unsupported, uncaptured and non-INR cases. Razorpay's official webhook examples confirm that `order.paid` contains both entities; the payment entity remains at `payload.payment.entity`.
+- Hardened webhook event claiming. New events are inserted directly as `processing`; duplicate deliveries use a conditional status update, and a processing event can be reclaimed only after a five-minute stale lease. A currently processing duplicate is acknowledged without running fulfillment concurrently. Failed and unmatched events remain retryable.
+- All event-status writes now check and propagate database errors. If marking a failed event also fails, the secondary failure is logged rather than silently ignored.
+- Added `.github/workflows/commerce-edge-checks.yml` to run Deno type checks for all four commerce Edge Functions and unit tests for the webhook payload helpers on relevant preview pushes and pull requests.
+
+### Verification boundary
+
+- Source files and workflow were committed to `preview/creative-marketplace-ui`.
+- GitHub Actions had not yet reported a run for the new workflow at the time of this update; therefore no Deno compile or unit-test pass is claimed.
+- No Supabase SQL was executed, no staging database was created, no Edge Function was deployed, and no Razorpay credentials, webhook subscriptions or payment settings were changed.
+- The five-minute processing lease reduces concurrent duplicate work and permits recovery from abandoned processing records. Database updates across payment transaction, order and enrollment are still separate requests rather than one PostgreSQL transaction; retry safety therefore continues to depend on idempotent enrollment and repeatable status updates.
+- A restored staging database and Razorpay test-mode credentials remain necessary before end-to-end payment and RLS verification.

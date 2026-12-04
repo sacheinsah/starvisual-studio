@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     if (courseError) throw courseError;
     if (!course) return json({ error: 'Published course not found.' }, 404, headers);
 
-    const amountInr = Number(course.price_inr ?? course.price ?? 0);
+    const amountInr = Number(course.price_inr || course.price || 0);
     if (!Number.isFinite(amountInr) || amountInr <= 0) {
       return json({ error: 'This course is free. Use the free-enrollment endpoint.' }, 409, headers);
     }

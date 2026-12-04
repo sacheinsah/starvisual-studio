@@ -534,14 +534,16 @@ projectForm?.addEventListener('submit',async e=>{
   if(!projectName||!packageName||!details.full_name||!details.phone||!details.brief){setProjectStatus('Please complete the required fields marked *.',true);return}
   if(fixedService&&(!Number.isFinite(Number(fixedService.price_inr))||Number(fixedService.price_inr)<=0)){setProjectStatus('This package has no valid fixed price. Please contact Star Visuals.',true);return}
   if(submitButton){submitButton.disabled=true;submitButton.textContent='Saving project brief…';}
-  const {data:createdRequest,error}=await db.from('project_requests').insert({
+  const requestPayload={
     user_id:session.user.id,full_name:details.full_name,email:details.email||session.user.email||'',
     phone:details.phone,project_name:projectName,service_type:packageName,video_duration:details.video_duration,
     platform:details.platform,editing_style:details.style,requirements:details.brief,deadline:details.deadline||null,
     budget:budgetRaw,footage_link:details.footage_link,reference_link:details.reference_link,additional_notes:'',
     status:'NEW',package_name:packageName,amount_inr:fixedService?Math.round(Number(fixedService.price_inr)):(Number.isFinite(budgetAmount)?budgetAmount:null),
-    notes:JSON.stringify(details),request_type:fixedService?'fixed':'custom',service_package_id:fixedService?.id||null
-  }).select('id').single();
+    notes:JSON.stringify(details)
+  };
+  if(fixedService){requestPayload.request_type='fixed';requestPayload.service_package_id=fixedService.id;}
+  const {data:createdRequest,error}=await db.from('project_requests').insert(requestPayload).select('id').single();
   if(createdRequest?.id&&fixedService){
     setProjectStatus('Your brief is saved. Preparing secure checkout…');
     try{
@@ -1246,7 +1248,12 @@ async function loadPublicServices(){
   const host=document.getElementById('servicesPricing');
   if(!host){return;}
   if(!db){wireStaticServiceRows();return;}
-  const {data,error}=await db.from('service_packages').select('id,name,description,price_display,price_inr,pricing_mode,included_revisions,estimated_delivery_days,sort_order,published').eq('published',true).order('sort_order').limit(100);
+  let {data,error}=await db.from('service_packages').select('id,name,description,price_display,price_inr,pricing_mode,included_revisions,estimated_delivery_days,sort_order,published').eq('published',true).order('sort_order').limit(100);
+  if(error){
+    const legacy=await db.from('service_packages').select('id,name,description,price_display,sort_order,published').eq('published',true).order('sort_order').limit(100);
+    data=(legacy.data||[]).map(service=>({...service,pricing_mode:'custom',price_inr:null}));
+    error=legacy.error;
+  }
   if(error||!data?.length)return;
   host.innerHTML=`<div class="pricing-head"><span>✦ EDITING SERVICE / PACKAGE</span><span>STARTING PRICE</span></div>`+
     data.map((service,index)=>`<button class="price-row service-price-row" type="button" data-service-name="${escapeHtml(service.name)}" data-service-package-id="${escapeHtml(service.id)}" data-pricing-mode="${escapeHtml(service.pricing_mode||'custom')}"><div><span class="price-index">${String(index+1).padStart(2,'0')}</span><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(service.description||'Professional editing service')}</small></div><b>${service.pricing_mode==='fixed'&&Number(service.price_inr)>0?'PAY '+ '₹'+Number(service.price_inr).toLocaleString('en-IN'):escapeHtml(service.price_display||'Request a quote')}</b></button>`).join('');
@@ -1267,8 +1274,12 @@ function wireStaticServiceRows(){
 async function loadAdminServices(){
   const list=document.getElementById('adminServiceList');
   if(!list||!db)return;
-  const {data,error}=await db.from('service_packages').select('id,name,description,price_display,price_inr,pricing_mode,included_revisions,estimated_delivery_days,sort_order,published').order('sort_order').limit(100);
-  if(error){list.innerHTML='<div class="admin-empty">Services could not be loaded. Run the admin migration SQL first.</div>';return;}
+  let {data,error}=await db.from('service_packages').select('id,name,description,price_display,price_inr,pricing_mode,included_revisions,estimated_delivery_days,sort_order,published').order('sort_order').limit(100);
+  if(error){
+    const legacy=await db.from('service_packages').select('id,name,description,price_display,sort_order,published').order('sort_order').limit(100);
+    if(legacy.error){list.innerHTML='<div class="admin-empty">Services could not be loaded.</div>';return;}
+    data=(legacy.data||[]).map(service=>({...service,pricing_mode:'custom',price_inr:null}));
+  }
   list.innerHTML=(data||[]).map(s=>`<article class="admin-request"><div class="admin-request-head"><div><span class="admin-index">${s.published?'Published':'Draft'}</span><h3>${escapeHtml(s.name)}</h3></div><div class="asset-admin-actions compact"><button class="outline-btn" type="button" data-service-edit="${s.id}">Edit price</button><button class="outline-btn" type="button" data-service-delete="${s.id}">Delete</button></div></div><div class="admin-request-grid"><div><span>DISPLAY PRICE</span><strong>${escapeHtml(s.price_display)}</strong></div><div><span>CHECKOUT</span><strong>${s.pricing_mode==='fixed'?'FIXED · '+(s.price_inr!=null?'₹'+Number(s.price_inr).toLocaleString('en-IN'):'PRICE MISSING'):'CUSTOM QUOTE'}</strong></div><div><span>ORDER / STATUS</span><strong>${Number(s.sort_order||0)} · ${s.published?'LIVE':'DRAFT'}</strong></div></div><div class="admin-brief"><span>DESCRIPTION</span><p>${escapeHtml(s.description||'')}</p></div></article>`).join('')||'<div class="admin-empty">No services yet.</div>';
 }
 
@@ -1289,7 +1300,11 @@ async function saveServiceForm(event){
     updated_at:new Date().toISOString()
   };
   if(!payload.name||!payload.price_display){setAdminFeatureStatus('serviceStatus','Service name and display price are required.',true);return;}if(payload.pricing_mode==='fixed'&&(!Number.isFinite(payload.price_inr)||payload.price_inr<=0)){setAdminFeatureStatus('serviceStatus','Enter a valid fixed price before enabling checkout.',true);return;}
-  const result=id?await db.from('service_packages').update(payload).eq('id',id):await db.from('service_packages').insert(payload);
+  let result=id?await db.from('service_packages').update(payload).eq('id',id):await db.from('service_packages').insert(payload);
+  if(result.error&&payload.pricing_mode==='custom'){
+    const legacyPayload={name:payload.name,description:payload.description,price_display:payload.price_display,sort_order:payload.sort_order,published:payload.published,updated_at:payload.updated_at};
+    result=id?await db.from('service_packages').update(legacyPayload).eq('id',id):await db.from('service_packages').insert(legacyPayload);
+  }
   if(result.error){setAdminFeatureStatus('serviceStatus',friendlyError(result.error),true);return;}
   document.getElementById('serviceForm')?.reset();document.getElementById('serviceEditId').value='';
   setAdminFeatureStatus('serviceStatus','Service saved. Public pricing has been updated.');
@@ -1390,7 +1405,7 @@ function setupAdminStudio(){
   document.getElementById('serviceReset')?.addEventListener('click',()=>{document.getElementById('serviceForm')?.reset();document.getElementById('serviceEditId').value='';});
   document.getElementById('adminServiceList')?.addEventListener('click',async e=>{
     const edit=e.target.closest('[data-service-edit]'),del=e.target.closest('[data-service-delete]');
-    if(edit){const {data}=await db.from('service_packages').select('id,name,description,price_display,price_inr,pricing_mode,included_revisions,estimated_delivery_days,sort_order,published').eq('id',edit.dataset.serviceEdit).maybeSingle();if(data){document.getElementById('serviceEditId').value=data.id;document.getElementById('serviceName').value=data.name;document.getElementById('serviceDescription').value=data.description||'';document.getElementById('servicePrice').value=data.price_display||'';document.getElementById('servicePricingMode').value=data.pricing_mode||'custom';document.getElementById('servicePriceInr').value=data.price_inr??'';document.getElementById('serviceRevisions').value=data.included_revisions??'';document.getElementById('serviceDeliveryDays').value=data.estimated_delivery_days??'';document.getElementById('serviceSort').value=data.sort_order;document.getElementById('servicePublished').value=String(data.published);window.scrollTo({top:document.getElementById('serviceForm').offsetTop-100,behavior:'smooth'});}}
+    if(edit){let {data}=await db.from('service_packages').select('id,name,description,price_display,price_inr,pricing_mode,included_revisions,estimated_delivery_days,sort_order,published').eq('id',edit.dataset.serviceEdit).maybeSingle();if(!data){const legacy=await db.from('service_packages').select('id,name,description,price_display,sort_order,published').eq('id',edit.dataset.serviceEdit).maybeSingle();data=legacy.data?{...legacy.data,pricing_mode:'custom',price_inr:null}:null;}if(data){document.getElementById('serviceEditId').value=data.id;document.getElementById('serviceName').value=data.name;document.getElementById('serviceDescription').value=data.description||'';document.getElementById('servicePrice').value=data.price_display||'';document.getElementById('servicePricingMode').value=data.pricing_mode||'custom';document.getElementById('servicePriceInr').value=data.price_inr??'';document.getElementById('serviceRevisions').value=data.included_revisions??'';document.getElementById('serviceDeliveryDays').value=data.estimated_delivery_days??'';document.getElementById('serviceSort').value=data.sort_order;document.getElementById('servicePublished').value=String(data.published);window.scrollTo({top:document.getElementById('serviceForm').offsetTop-100,behavior:'smooth'});}}
     if(del){if(!confirm('Delete this service?'))return;await db.from('service_packages').delete().eq('id',del.dataset.serviceDelete);await loadAdminServices();await loadPublicServices();}
   });
   document.getElementById('courseAdminForm')?.addEventListener('submit',saveCourseForm);

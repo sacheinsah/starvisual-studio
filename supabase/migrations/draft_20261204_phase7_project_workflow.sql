@@ -60,7 +60,7 @@ on conflict (id) do update set public=false, file_size_limit=excluded.file_size_
 drop policy if exists "service project files admin upload" on storage.objects;
 create policy "service project files admin upload" on storage.objects for insert to authenticated
 with check (bucket_id='service-project-files' and public.is_admin() and exists (
-  select 1 from public.service_projects p where name like (p.id::text || '/%')
+  select 1 from public.service_projects p where storage.objects.name like (p.id::text || '/%')
 ));
 drop policy if exists "service project files participant download" on storage.objects;
 create policy "service project files participant download" on storage.objects for select to authenticated

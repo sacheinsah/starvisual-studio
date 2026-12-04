@@ -98,12 +98,12 @@ with check (public.is_admin());
 -- Private course files are readable only if their exact Storage object path
 -- belongs to a published lesson/material the current user is entitled to view.
 drop policy if exists "Enrolled users can read course files" on storage.objects;
-create policy "Enrolled users can read course files"
-on storage.objects for select to authenticated
+create policy "Enrolled users and preview viewers can read course files"
+on storage.objects for select to anon, authenticated
 using (
   bucket_id = 'course-files'
   and (
-    public.is_admin()
+    (select auth.uid()) is not null and public.is_admin()
     or exists (
       select 1
       from public.course_lessons l
@@ -119,6 +119,27 @@ using (
       join public.enrollments e on e.course_id = l.course_id
       where l.published = true
         and e.user_id = (select auth.uid())
+        and m.file_path = storage.objects.name
+    )
+    or exists (
+      select 1
+      from public.course_lessons l
+      join public.courses c on c.id = l.course_id
+      where l.published = true
+        and l.is_preview = true
+        and c.published = true
+        and c.is_preview_enabled = true
+        and (l.file_path = storage.objects.name or l.storage_path = storage.objects.name)
+    )
+    or exists (
+      select 1
+      from public.course_lesson_materials m
+      join public.course_lessons l on l.id = m.lesson_id
+      join public.courses c on c.id = l.course_id
+      where l.published = true
+        and l.is_preview = true
+        and c.published = true
+        and c.is_preview_enabled = true
         and m.file_path = storage.objects.name
     )
   )

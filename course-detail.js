@@ -17,6 +17,11 @@
     return Number(course?.price_inr ?? course?.price ?? 0);
   }
 
+  function courseActionLabel() {
+    const amount = coursePrice();
+    return amount > 0 ? 'Pay ₹' + amount.toLocaleString('en-IN') + ' →' : 'Join course →';
+  }
+
   function setStatus(message, error = false) {
     if (!statusEl) return;
     statusEl.textContent = message;
@@ -64,12 +69,12 @@
     if (error) {
       console.error('Enrollment check error:', error);
       enrolled = false;
-      enrollBtn.textContent = 'Join course →';
+      enrollBtn.textContent = courseActionLabel();
       enrollBtn.dataset.enrolled = 'false';
       return false;
     }
     enrolled = Boolean(data);
-    enrollBtn.textContent = enrolled ? 'Enrolled ✓' : 'Join course →';
+    enrollBtn.textContent = enrolled ? 'Enrolled ✓' : courseActionLabel();
     enrollBtn.dataset.enrolled = enrolled ? 'true' : 'false';
     return enrolled;
   }
@@ -145,7 +150,7 @@
         ondismiss: () => {
           if (!enrolled) {
             enrollBtn.disabled = false;
-            enrollBtn.textContent = 'Pay ₹' + coursePrice().toLocaleString('en-IN') + ' →';
+            enrollBtn.textContent = courseActionLabel();
             setStatus('Checkout closed. Your course has not been unlocked.');
           }
         }
@@ -217,8 +222,8 @@
       setStatus(error.message || 'Could not start course enrollment.', true);
       enrollBtn.disabled = false;
       enrollBtn.textContent = coursePrice() > 0
-        ? 'Pay ₹' + coursePrice().toLocaleString('en-IN') + ' →'
-        : 'Join course →';
+        ? courseActionLabel()
+        : courseActionLabel();
     }
   }
 

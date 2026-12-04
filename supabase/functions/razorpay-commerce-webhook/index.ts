@@ -175,10 +175,20 @@ Deno.serve(async (req) => {
     if (!order) throw new Error('Internal order was not found.');
 
     const { data: items, error: itemsError } = await db.from('order_items')
-      .select('item_type,course_id')
+      .select('item_type,course_id,project_request_id,service_quote_id,service_package_id')
       .eq('order_id', order.id);
     if (itemsError) throw itemsError;
-    if (!items || items.length !== 1 || items[0].item_type !== 'course' || !items[0].course_id) {
+    if (!items || items.length !== 1) {
+      await updateEventStatus(db, eventId, {
+        processing_status: 'ignored',
+        processed_at: new Date().toISOString(),
+      });
+      return json({ received: true, unsupportedOrderType: true }, 200);
+    }
+    const item = items[0];
+    if (item.item_type === 'course' && !item.course_id) throw new Error('Course order item is missing its course ID.');
+    if (item.item_type === 'service' && !item.project_request_id) throw new Error('Service order item is missing its project request ID.');
+    if (item.item_type !== 'course' && item.item_type !== 'service') {
       await updateEventStatus(db, eventId, {
         processing_status: 'ignored',
         processed_at: new Date().toISOString(),
@@ -204,11 +214,42 @@ Deno.serve(async (req) => {
     }).eq('id', order.id);
     if (updateOrderError) throw updateOrderError;
 
-    const { error: enrollmentError } = await db.from('enrollments').upsert({
-      user_id: order.user_id,
-      course_id: items[0].course_id,
-    }, { onConflict: 'user_id,course_id', ignoreDuplicates: true });
-    if (enrollmentError) throw enrollmentError;
+    if (item.item_type === 'course') {
+      const { error: enrollmentError } = await db.from('enrollments').upsert({
+        user_id: order.user_id,
+        course_id: item.course_id,
+      }, { onConflict: 'user_id,course_id', ignoreDuplicates: true });
+      if (enrollmentError) throw enrollmentError;
+    } else {
+      const { data: request, error: requestError } = await db.from('project_requests')
+        .select('id,user_id,deadline')
+        .eq('id', item.project_request_id)
+        .maybeSingle();
+      if (requestError) throw requestError;
+      if (!request || request.user_id !== order.user_id) throw new Error('Service request owner does not match the order.');
+      if (item.service_quote_id) {
+        const { error: quoteError } = await db.from('service_quotes').update({
+          status: 'accepted',
+          responded_at: processedAt,
+          updated_at: processedAt,
+        }).eq('id', item.service_quote_id).eq('project_request_id', request.id);
+        if (quoteError) throw quoteError;
+      }
+      const { error: requestUpdateError } = await db.from('project_requests').update({
+        status: 'APPROVED',
+        updated_at: processedAt,
+      }).eq('id', request.id).eq('user_id', order.user_id);
+      if (requestUpdateError) throw requestUpdateError;
+      const { error: projectError } = await db.from('service_projects').upsert({
+        project_request_id: request.id,
+        order_id: order.id,
+        user_id: order.user_id,
+        status: 'queued',
+        deadline: request.deadline ? new Date(request.deadline + 'T23:59:59').toISOString() : null,
+        updated_at: processedAt,
+      }, { onConflict: 'project_request_id' });
+      if (projectError) throw projectError;
+    }
 
     await updateEventStatus(db, eventId, {
       processing_status: 'processed',

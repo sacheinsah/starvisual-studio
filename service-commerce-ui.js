@@ -122,7 +122,7 @@
       const args={projectRequestId:button.dataset.serviceRequest};
       if(button.dataset.serviceQuotePay)args.quoteId=button.dataset.serviceQuotePay;
       if(button.dataset.serviceFixedPay)args.servicePackageId=button.dataset.serviceFixedPay;
-      try{const result=await startCheckout(args,feedback);if(result.verified)await loadCustomerCommerce();else button.disabled=false;}
+      try{const result=await startCheckout(args,feedback);if(result.verified){const panel=document.getElementById('serviceCommercePanel');if(panel)panel.dataset.loaded='';await loadCustomerCommerce();}else button.disabled=false;}
       catch(error){statusText(feedback,error.message,true);button.disabled=false;}
     });
   }

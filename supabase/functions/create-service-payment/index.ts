@@ -1,7 +1,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const allowedOrigins = new Set([
-  'https://starvisual.in','https://www.starvisual.in',
+  'https://starvisual.in','https://www.starvisual.in','https://starvisual-studio-git-preview-crea-0c5db8-sacheinsah-s-projects.vercel.app',
   'http://localhost:3000','http://localhost:5500',
   'http://127.0.0.1:3000','http://127.0.0.1:5500',
 ]);

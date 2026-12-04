@@ -13,6 +13,10 @@
 
   const escape = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 
+  function coursePrice() {
+    return Number(course?.price_inr ?? course?.price ?? 0);
+  }
+
   function setStatus(message, error = false) {
     if (!statusEl) return;
     statusEl.textContent = message;
@@ -135,7 +139,7 @@
         ondismiss: () => {
           if (!enrolled) {
             enrollBtn.disabled = false;
-            enrollBtn.textContent = 'Pay ₹' + Number(course.price_inr || 0).toLocaleString('en-IN') + ' →';
+            enrollBtn.textContent = 'Pay ₹' + coursePrice().toLocaleString('en-IN') + ' →';
             setStatus('Checkout closed. Your course has not been unlocked.');
           }
         }
@@ -169,7 +173,7 @@
       const message = response?.error?.description || 'Payment was not completed. You can try again.';
       setStatus(message, true);
       enrollBtn.disabled = false;
-      enrollBtn.textContent = 'Pay ₹' + Number(course.price_inr || 0).toLocaleString('en-IN') + ' →';
+      enrollBtn.textContent = 'Pay ₹' + coursePrice().toLocaleString('en-IN') + ' →';
     });
     checkout.open();
   }
@@ -191,7 +195,7 @@
     enrollBtn.disabled = true;
     enrollBtn.textContent = 'Preparing…';
     try {
-      const amount = Number(course.price_inr || 0);
+      const amount = coursePrice();
       if (!Number.isFinite(amount) || amount < 0) throw new Error('This course has an invalid price. Please contact Star Visuals.');
       if (amount === 0) {
         await enrollFreeCourse();
@@ -204,8 +208,8 @@
       console.error('Course enrollment failed:', error);
       setStatus(error.message || 'Could not start course enrollment.', true);
       enrollBtn.disabled = false;
-      enrollBtn.textContent = Number(course.price_inr || 0) > 0
-        ? 'Pay ₹' + Number(course.price_inr).toLocaleString('en-IN') + ' →'
+      enrollBtn.textContent = coursePrice() > 0
+        ? 'Pay ₹' + coursePrice().toLocaleString('en-IN') + ' →'
         : 'Join course →';
     }
   }
@@ -257,7 +261,7 @@
 
     setStatus('Loading course…');
     const { data, error } = await window.db.from('courses')
-      .select('id,title,description,duration,delivery,price_inr,slug,category')
+      .select('id,title,description,duration,delivery,price_inr,price,slug,category')
       .eq('id', courseId).maybeSingle();
     if (error) {
       console.error('Course load error:', error);
